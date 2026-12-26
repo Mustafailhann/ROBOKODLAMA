@@ -73,15 +73,29 @@ def curriculum():
     catalog = []
     for mission in MISSIONS:
         fault = WORKSHOP_FAULTS[mission['id']]
+        guide = GUIDES[mission['id']]
         entry = {key: value for key, value in mission.items() if key != 'cases'}
         components = mission['inputs'] + mission['outputs']
         entry.update(
             initial=starter(mission),
+            starterRules=guide[1],
+            codingBrief=mission['brief'],
+            codingGuide=guide[2],
+            codingHint=mission['hint'],
+            verifiedRules=verified_rules(mission),
+            verifiedIdle=verified_idle(mission),
             brief=fault['brief'],
             hint=fault['hint'],
             change=fault['brief'],
             hardware=[dict(part=spec['part'], note=HARDWARE_GUIDE[spec['id']]) for spec in components],
-            cases=[dict(id=index, name=test['name']) for index, test in enumerate(mission['cases'])],
+            cases=[
+                dict(
+                    id=index,
+                    name=test['name'],
+                    frames=test['frames'],
+                )
+                for index, test in enumerate(mission['cases'])
+            ],
         )
         catalog.append(entry)
     return dict(
@@ -151,6 +165,41 @@ def valid_values(values, specs, *, complete=False):
     return {key: values[key] for key in limits if key in values}
 
 
+def validate_rules(mission, raw_rules):
+    if not isinstance(raw_rules, list) or len(raw_rules) > MAX_RULES:
+        raise ValueError(f'En fazla {MAX_RULES} kural bloğu eklenebilir.')
+    input_limits = {spec['id']: (spec['min'], spec['max']) for spec in mission['inputs']}
+    clean = []
+    for item in raw_rules:
+        if not isinstance(item, dict):
+            raise ValueError('Geçersiz kural bloğu.')
+        raw_conds = item.get('conditions')
+        if not isinstance(raw_conds, list) or not 1 <= len(raw_conds) <= MAX_CONDITIONS:
+            raise ValueError(f'Her kuralda 1 ile {MAX_CONDITIONS} arasında koşul bulunmalı.')
+        conditions = []
+        for cond in raw_conds:
+            if not isinstance(cond, dict):
+                raise ValueError('Geçersiz koşul satırı.')
+            key = cond.get('input')
+            op = cond.get('op')
+            val = cond.get('value')
+            if key not in input_limits or op not in COMPARE or type(val) is not int:
+                raise ValueError('Koşuldaki sensör, işaret veya değer geçersiz.')
+            low, high = input_limits[key]
+            if not low <= val <= high:
+                raise ValueError(f'Koşul değeri {low}–{high} aralığında olmalı.')
+            conditions.append(dict(input=key, op=op, value=val))
+        join = item.get('join', 'all')
+        if join not in ('all', 'any'):
+            raise ValueError('Koşul bağlacı VE veya VEYA olmalı.')
+        ticks = item.get('ticks', 1)
+        if type(ticks) is not int or not 1 <= ticks <= (5 if mission['timing'] else 1):
+            raise ValueError('Ardışık ölçüm sayısı geçersiz.')
+        actions = valid_values(item.get('actions', {}), mission['outputs'], complete=False)
+        clean.append(dict(conditions=conditions, actions=actions, ticks=ticks, join=join))
+    return clean
+
+
 def validate_draft(mission, value, *, old_hints=0):
     if not isinstance(value, dict):
         raise ValueError('Bağlantı taslağı bulunamadı.')
@@ -162,13 +211,15 @@ def validate_draft(mission, value, *, old_hints=0):
         or any(not isinstance(pin, str) or pin not in BOARD_PINS for pin in pins.values())
     ):
         raise ValueError('Geçersiz bağlantı noktası.')
+    rules = validate_rules(mission, value['rules']) if 'rules' in value else verified_rules(mission)
+    idle = valid_values(value['idle'], mission['outputs'], complete=True) if 'idle' in value else verified_idle(mission)
     hints = old_hints
     if isinstance(value.get('hints'), int) and value['hints'] >= old_hints:
         hints = value['hints']
     return dict(
         pins={wire['id']: pins[wire['id']] for wire in mission['wiring'] if wire['id'] in pins},
-        rules=verified_rules(mission),
-        idle=verified_idle(mission),
+        rules=rules,
+        idle=idle,
         prediction=GUIDES[mission['id']][5],
         hints=hints,
     )
@@ -326,6 +377,21 @@ def perform(mission, draft, action, data):
             demo_frames = frames
         results.append(dict(name=sample['name'], passed=all(frame['pass'] for frame in frames), frames=frames))
     success = all(test['passed'] for test in results)
+    failed_note = None
+    if not success:
+        in_names = {s['id']: (s['name'], s['unit']) for s in mission['inputs']}
+        out_names = {s['id']: (s['name'], s['unit']) for s in mission['outputs']}
+        for test in results:
+            bad_frame = next((f for f in test['frames'] if not f['pass']), None)
+            if bad_frame:
+                in_txt = ', '.join(f"{in_names[k][0]}={v}{(' ' + in_names[k][1]) if in_names[k][1] else ''}" for k, v in bad_frame['inputs'].items())
+                diff_parts = []
+                for k, exp_v in bad_frame['expected'].items():
+                    got_v = bad_frame['outputs'].get(k)
+                    if got_v != exp_v:
+                        diff_parts.append(f"{out_names[k][0]}={got_v} (beklenen: {exp_v})")
+                failed_note = f"Kod testi başarısız ({test['name']}): {in_txt} durumunda {', '.join(diff_parts)}. Kod bloklarını kontrol et."
+                break
     return dict(
         ok=success,
         stars=3 if success else 0,
@@ -333,9 +399,9 @@ def perform(mission, draft, action, data):
         caseName=cases[0]['name'],
         results=results,
         message=(
-            'Bağlantılar doğru! Düzenek çalışıyor.'
+            'Bağlantılar ve kodlar doğru! Düzenek çalışıyor.'
             if success
-            else 'Bağlantıları kontrol edip tekrar test et.'
+            else (failed_note or 'Kod kurallarını kontrol edip tekrar test et.')
         ),
     )
 
@@ -371,14 +437,15 @@ def act(c, sid, action, data, error):
     if action == 'sketch':
         if identifier not in completed and checked_wiring(mission, draft):
             raise error(400, 'Arduino kodunu açmak için önce bağlantıları tamamlayıp devreyi test et.')
-        verified_draft = dict(
-            pins={wire['id']: wire['pin'] for wire in mission['wiring']},
-            rules=verified_rules(mission),
-            idle=verified_idle(mission),
+        export_pins = {wire['id']: draft['pins'].get(wire['id'], wire['pin']) for wire in mission['wiring']}
+        export_draft = dict(
+            pins=export_pins,
+            rules=draft['rules'],
+            idle=draft['idle'],
         )
         return dict(
             filename=identifier.replace('-', '_') + '.ino',
-            sketch=generate(mission, verified_draft, SAMPLE_MS),
+            sketch=generate(mission, export_draft, SAMPLE_MS),
         )
 
     version = old['version'] if old else 0

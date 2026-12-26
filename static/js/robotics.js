@@ -239,6 +239,14 @@ function mountRobotBench(id){
   serialTab:'monitor',
   serialEntries:[],
   serialStart:Date.now(),
+  codeOpen:false,
+  codeMode:'split',
+  cppEdit:false,
+  codeDirtyCpp:false,
+  cppBuffer:'',
+  cppError:'',
+  activeRuleIndex:null,
+  lastTraceHtml:'',
   busy:false,
   frames:[],
   frame:0,
@@ -267,6 +275,7 @@ function mountRobotBench(id){
      <button id="rbTest" type="button" class="rl-btn rl-btn-primary">Devreyi test et</button>
      <button id="rbReset" type="button" class="rl-btn rl-btn-outline">Sıfırla</button>
      <button id="rbHint" type="button" class="rl-btn rl-btn-ghost">İpucu</button>
+     <button id="rbCodeToggle" type="button" class="rl-btn rl-btn-outline" aria-expanded="false">🧩 Kodla (Blok / C++)</button>
      <button id="rbSerialToggle" type="button" class="rl-btn rl-btn-outline" aria-expanded="false">Seri Monitör</button>
      <button id="rbSketch" type="button" class="rl-btn rl-btn-outline" hidden>Arduino kodu</button>
      <button id="rbNext" type="button" class="rl-btn rl-btn-outline" hidden><span>Sonraki görev</span><b aria-hidden="true">→</b></button>
@@ -311,6 +320,8 @@ function mountRobotBench(id){
      <canvas id="rbSerialCanvas" width="900" height="165" aria-label="Canlı sensör ve çıkış grafiği"></canvas>
     </div>
    </section>
+
+   <section class="rb-code-panel" id="rbCodePanel" aria-label="Görsel Blok ve Arduino C++ Kodlama Stüdyosu" hidden></section>
 
    <section class="rconflict" id="rbConflict" aria-labelledby="rbConflictTitle" hidden>
     <div role="status">
@@ -402,6 +413,10 @@ function mountRobotBench(id){
  $('#rbTest').onclick=run(()=>rbRunAction('test'));
  $('#rbReset').onclick=run(()=>rbRunAction('reset'));
  $('#rbHint').onclick=run(()=>rbRunAction('hint'));
+ $('#rbCodeToggle').onclick=()=>{
+  bench.codeOpen=!bench.codeOpen;
+  if(typeof rbRenderCodeStudio==='function')rbRenderCodeStudio(bench);
+ };
  $('#rbSerialToggle').onclick=()=>{
   bench.serialOpen=!bench.serialOpen;
   rbRenderSerial();
@@ -816,6 +831,7 @@ function rbRefresh(){
  rbRenderSafety();
  rbRenderPlaybar();
  rbRenderSerial();
+ if(typeof rbRenderCodeStudio==='function'&&document.activeElement?.id!=='rbCppEditor')rbRenderCodeStudio(bench);
  rbUpdateReadout();
  rbUpdateCaption();
  renderRobotConflict();
@@ -1062,6 +1078,7 @@ async function rbTriggerInputs(inputs,activeIndex){
     bench.frame=i;
     bench.view?.frame(bench.frames[i],i===0);
     rbSerialAppend(bench.frames[i]);
+    if(typeof rbUpdateCodeTrace==='function')rbUpdateCodeTrace(bench,bench.frames[i]);
     rbUpdateReadout();
     if(i+1<bench.frames.length)bench.timer=setTimeout(()=>step(i+1),360);
    };
@@ -1071,6 +1088,7 @@ async function rbTriggerInputs(inputs,activeIndex){
    bench.frame=0;
    bench.view?.frame(frames[0],false);
    rbSerialAppend(frames[0]);
+   if(typeof rbUpdateCodeTrace==='function')rbUpdateCodeTrace(bench,frames[0]);
    rbUpdateReadout();
   }
  }catch(error){
@@ -1112,6 +1130,7 @@ function rbPlayFrames(frames){
   bench.frame=index;
   bench.view?.frame(bench.frames[index],index===0);
   rbSerialAppend(bench.frames[index]);
+  if(typeof rbUpdateCodeTrace==='function')rbUpdateCodeTrace(bench,bench.frames[index]);
   rbUpdateReadout();
   if(index+1<bench.frames.length){
    bench.timer=setTimeout(()=>step(index+1),950);
@@ -1156,6 +1175,10 @@ async function rbRunAction(action){
    bench.selectedWire=null;
    bench.selectedPin=null;
    bench.frames=[];
+   bench.codeDirtyCpp=false;
+   bench.cppError='';
+   bench.activeRuleIndex=null;
+   bench.lastTraceHtml='';
    bench.tone='';
    bench.status='Bağlantılar başlangıç durumuna döndürüldü. Eksik veya yanlış kabloyu düzeltip tekrar test et.';
    rbSetScene('circuit');
