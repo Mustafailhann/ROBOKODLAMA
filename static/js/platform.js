@@ -673,7 +673,55 @@ setInterval(()=>{
   if(Date.now()-lastActivity<60000)api('session/touch',{}).catch(e=>toast(e.message));
   if(pendingWrites.size&&!savingPromise)flushWrites().catch(()=>{});
 },45000);
+const SITE_INFO_CONTENT = {
+  kvkk: {
+    title: 'KVKK & Gizlilik Aydınlatma Metni',
+    html: `<p><b>RoboLab • Mucitler Şehri</b>, K–12 sınıf içi eğitim süreçlerini desteklemek amacıyla yalnızca ders takibi için gerekli asgari bilgileri işler.</p>
+      <ul>
+        <li><b>İşlenen veriler:</b> Öğrenci adı, soyadı, sınıf/şube bilgisi, tek yönlü şifrelenmiş (PBKDF2-SHA256) PIN özeti ile görev, proje ve yarışma ilerleme kayıtları.</li>
+        <li><b>Öğretmen onayı:</b> Öğrenci kayıtları ve PIN sıfırlama talepleri yalnızca sınıf öğretmeninin onayıyla etkinleştirilir.</li>
+        <li><b>Güvenlik ve oturum:</b> Oturum çerezleri <code>HttpOnly</code> ve <code>SameSite=Strict</code> bayraklarıyla korunur; 20 dakika işlem yapılmadığında oturum otomatik kapanır.</li>
+        <li><b>Paylaşım ve silme hakkı:</b> Öğrenci verileri reklam veya üçüncü taraf pazarlama amacıyla paylaşılmaz. Öğretmen panelinden öğrenci verileri yedeklenebilir veya kalıcı olarak silinebilir (6698 sayılı KVKK m.11).</li>
+      </ul>`
+  },
+  safety: {
+    title: 'Kullanım Koşulları & Laboratuvar Güvenliği',
+    html: `<p>Bu platformdaki 3B devre ve Arduino Uno R3 projeleri eğitim amaçlıdır. Fiziksel bileşenlerle çalışırken aşağıdaki güvenlik kurallarına uyulmalıdır:</p>
+      <ul>
+        <li><b>Düşük gerilim:</b> Deneyler yalnızca 5 V USB veya öğretmen gözetiminde düşük gerilimli pil/güç kaynaklarıyla yapılmalıdır; şebeke elektriğiyle (220 V) kesinlikle deney yapılmaz.</li>
+        <li><b>LED ve direnç koruması:</b> Her LED mutlaka 220 Ω seri dirençle bağlanmalı, pil uçları kısa devre edilmemelidir.</li>
+        <li><b>Motor ve servo beslemesi:</b> DC motorlar Arduino pininden doğrudan değil, MOSFET/L293D sürücü ve uygun harici besleme ile ortak GND bağlantısı kurularak sürülmelidir.</li>
+        <li><b>Ortak bilgisayar kullanımı:</b> Laboratuvar bilgisayarından ayrılmadan önce sağ üstteki <b>Güvenli çıkış</b> düğmesi kullanılmalıdır.</li>
+      </ul>`
+  },
+  about: {
+    title: 'Hakkında & Eğitim Müfredatı',
+    html: `<p><b>RoboLab • Mucitler Şehri</b>, Bilişim Teknolojileri ve Robotik Kodlama dersleri için geliştirilmiş etkileşimli 3B öğrenme atölyesidir.</p>
+      <ul>
+        <li><b>Mucitler Şehri (36 Görev):</b> 6 bölge boyunca açık/kapalı devre, LED kutupları, seri direnç, kısa devre koruması, seri/paralel bağlantılar, anahtar mantığı ve 6 otomasyon sistemi.</li>
+        <li><b>3B Arduino Uno R3 Robotik (10 Proje):</b> Dijital giriş, LDR/potansiyometre/TMP36 analog okuma, PWM motor/fan kontrolü, HC-SR04 ultrasonik mesafe, PIR hareket, servo kontrolü, çizgi izleyen ve engel öncelikli servis robotu.</li>
+        <li><b>Sanal Seri Monitör &amp; Çizici:</b> 9600 baud canlı sensör/çıkış akışı, çok kanallı grafik çizici, özel sensör kaydırıcıları ve doğrulanmış <code>.ino</code> Arduino kodu dışa aktarımı.</li>
+        <li><b>Sınıf Araçları:</b> Canlı bilgi yarışması, bireysel/takım görev atama, İcat Defteri sergisi ve yazdırılabilir Başmucit Sertifikası.</li>
+      </ul>`
+  }
+};
+
+function bindSiteFooter() {
+  const dialog = $('#siteInfoDialog');
+  if (!dialog) return;
+  document.querySelectorAll('[data-site-info]').forEach(btn => {
+    btn.onclick = () => {
+      const entry = SITE_INFO_CONTENT[btn.dataset.siteInfo];
+      if (!entry) return;
+      $('#siteInfoTitle').textContent = entry.title;
+      $('#siteInfoBody').innerHTML = entry.html;
+      dialog.showModal();
+    };
+  });
+}
+
 window.addEventListener('load',()=>{
   const badge=document.createElement('div');badge.id='syncstate';badge.className='syncstate';badge.setAttribute('role','status');badge.textContent=syncMessage;document.querySelector('.preview-note').append(badge);
+  bindSiteFooter();
   boot().catch(e=>{app.innerHTML='<div class="panel"><h1>Sunucuya bağlanılamadı</h1><p>Sunucunun açık olduğunu kontrol edip sayfayı yenile.</p></div>';toast(e.message);});
 });

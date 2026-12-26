@@ -28,6 +28,9 @@ MAX_RULES = 7
 MAX_CONDITIONS = 3
 SAMPLE_MS = 500
 COMPARE = {'=': operator.eq, '<': operator.lt, '<=': operator.le, '>': operator.gt, '>=': operator.ge}
+PWM_PINS = {'D3', 'D5', 'D6', 'D9', 'D10', 'D11'}
+ANALOG_PINS = {'A0', 'A1', 'A2', 'A3'}
+PWM_DEVICES = {'fan', 'motorL', 'motorR'}
 
 
 class DraftConflict(Exception):
@@ -230,6 +233,57 @@ def wiring_feedback(issues):
     return f"Eksik bağlantı var: {names} ucunu 3B sahnede uygun Arduino pinine bağla."
 
 
+def wiring_safety(mission, draft):
+    """Return hardware/electrical pin-compatibility diagnostics for connected wires."""
+    notes = []
+    seen = {}
+    for wire in mission['wiring']:
+        actual = draft['pins'].get(wire['id'])
+        if actual:
+            seen.setdefault(actual, []).append(wire)
+    for pin, wires in seen.items():
+        if len(wires) > 1:
+            names = ' ve '.join(w['terminal'] for w in wires)
+            notes.append(dict(
+                code='pin_conflict',
+                severity='danger',
+                title=f'Pin Çakışması ({pin})',
+                physics=f'{names} aynı pine bağlanmış. Gerçek Arduino’da iki sinyalin aynı pine bağlanması kısa devreye veya pin hasarına yol açabilir.',
+                fix=f'Kablolardan birini {pin} pininden çıkarıp kendi pinine taşı.',
+            ))
+    for wire in mission['wiring']:
+        actual = draft['pins'].get(wire['id'])
+        if not actual or actual == wire['pin']:
+            continue
+        expected_analog = wire['pin'] in ANALOG_PINS
+        actual_analog = actual in ANALOG_PINS
+        if expected_analog and not actual_analog:
+            notes.append(dict(
+                code='analog_on_digital',
+                severity='warning',
+                title=f'Analog Sensör Dijital Pinde ({actual})',
+                physics=f'{wire["terminal"]} analog gerilim (0–5 V / 0–1023 ADC) üretir. Dijital pinler yalnızca HIGH/LOW okur; analogRead() için A0–A3 gerekir.',
+                fix=f'{wire["terminal"]} kablosunu analog giriş pinine ({wire["pin"]}) bağla.',
+            ))
+        elif wire['device'] in PWM_DEVICES and actual not in PWM_PINS:
+            notes.append(dict(
+                code='pwm_missing',
+                severity='warning',
+                title=f'PWM Desteği Olmayan Pin ({actual})',
+                physics=f'{wire["terminal"]} hız ayarı için analogWrite() (PWM ~) sinyali gerektirir. {actual} pini donanımsal PWM desteklemez.',
+                fix=f'Kabloyu PWM (~) destekli {wire["pin"]} pinine bağla (UNO PWM pinleri: D3, D5, D6, D9, D10, D11).',
+            ))
+        elif not expected_analog and actual_analog:
+            notes.append(dict(
+                code='digital_on_analog',
+                severity='warning',
+                title=f'Dijital Sinyal Analog Pinde ({actual})',
+                physics=f'{wire["terminal"]} dijital kontrol veya zamanlama sinyali taşır; bu görevde dijital pin grubunda ({wire["pin"]}) çalışacak şekilde ayarlıdır.',
+                fix=f'{wire["terminal"]} ucunu {wire["pin"]} dijital pinine taşı.',
+            ))
+    return notes
+
+
 def perform(mission, draft, action, data):
     cases = mission['cases']
     case = data.get('case', 0)
@@ -247,6 +301,7 @@ def perform(mission, draft, action, data):
         return dict(
             ok=False,
             wiring=[dict(id=item['id'], terminal=item['terminal'], missing=item['missing']) for item in issues],
+            safety=wiring_safety(mission, draft),
             message=wiring_feedback(issues),
         )
     if action == 'run':

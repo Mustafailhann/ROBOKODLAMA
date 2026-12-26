@@ -487,6 +487,22 @@ function rrefresh(){
  status.textContent=rr.status;
  $('#rConnectionStatus').textContent=rr.status;
  $('#rfeedback').hidden=Boolean(lesson.activity&&!rr.lastTest&&rr.status==='Görev adımlarını izle.');
+ const faultBox=$('#rFaultAlert');
+ const fault=rr.lastTest?.fault;
+ if(faultBox){
+  faultBox.hidden=!fault;
+  if(fault){
+   faultBox.dataset.severity=fault.severity||'warning';
+   faultBox.innerHTML=`<span class="rfault-icon" aria-hidden="true">${fault.severity==='danger'?'⚡':'⚠️'}</span>
+    <div class="rfault-body">
+     <strong>${esc(fault.title)}</strong>
+     <p>${esc(fault.physics)}</p>
+     <p class="rfault-fix"><b>Çözüm:</b> ${esc(fault.fix)}</p>
+    </div>`;
+  }else{
+   faultBox.innerHTML='';
+  }
+ }
  rrefreshOutputs();
  rrefreshActivity(lesson);
  const nextButton=$('#rnext');
@@ -640,6 +656,7 @@ function repair(){
      <div id="routputs" class="routputs"></div>
     </div>`}
    </div>
+   <aside class="rfault-alert" id="rFaultAlert" role="alert" hidden></aside>
    <section class="rconflict" id="rconflict" aria-labelledby="rconflictTitle" hidden>
     <div role="status">
      <h3 id="rconflictTitle">Bu devre başka bir oturumda güncellendi</h3>

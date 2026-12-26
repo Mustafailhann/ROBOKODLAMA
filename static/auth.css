@@ -194,3 +194,98 @@ main:has(.auth-layout) {
   .auth-card { padding: 17px; }
   .auth-fields { column-gap: 8px; }
 }
+
+.site-footer {
+  margin-top: auto;
+  border-top: 1px solid #d5e1ec;
+  background: #f5f9fc;
+  color: #466079;
+  font-size: .82rem;
+}
+.site-footer-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px clamp(16px, 4vw, 48px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.site-footer-brand b { color: #16324b; }
+.site-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.site-footer-links button {
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: #21597a;
+  font-size: .82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.site-footer-links button:hover { text-decoration: underline; }
+
+body:has(.auth-layout) {
+  display: flex;
+  flex-direction: column;
+}
+body:has(.auth-layout) main {
+  flex: 1;
+}
+body:has(.auth-layout) .site-footer {
+  border-top-color: #253952;
+  background: #0c1729;
+  color: #9cb4cc;
+}
+body:has(.auth-layout) .site-footer-brand b { color: #e8f3ff; }
+body:has(.auth-layout) .site-footer-links button { color: #8beedb; }
+body:has(.repair) .site-footer { display: none; }
+
+.site-info-dialog {
+  width: min(600px, calc(100vw - 28px));
+  padding: 0;
+  border: 1px solid #35506d;
+  border-radius: 16px;
+  background: #102035;
+  color: #e6f1fc;
+  box-shadow: 0 22px 64px #040b18aa;
+}
+.site-info-dialog::backdrop { background: #060d1acc; backdrop-filter: blur(2px); }
+.site-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #263e59;
+}
+.site-info-head h2 { margin: 0; font-size: 1.15rem; color: #82efdb; }
+.site-info-close {
+  padding: 6px 12px;
+  border: 1px solid #3c5875;
+  border-radius: 8px;
+  background: #1a3048;
+  color: #e8f3ff;
+  font-size: .84rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.site-info-body {
+  padding: 16px 20px 20px;
+  font-size: .92rem;
+  line-height: 1.58;
+  color: #cde0f2;
+}
+.site-info-body p { margin: 0 0 12px; }
+.site-info-body ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.site-info-body code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #18304a;
+  color: #9af5e3;
+  font-size: .85em;
+}

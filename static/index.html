@@ -1,1 +1,77 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoboLab • Mucitler Şehri</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/accessibility.css"><link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/vendor/daisyui-workshop.css"><link rel="stylesheet" href="/workshop.css"><link rel="stylesheet" href="/city.css"><link rel="stylesheet" href="/robotics.css"><link rel="stylesheet" href="/quiz.css"></head><body><header><div class="brand">⬡ <b>ROBO<span>LAB</span></b><small>MUCİTLER ŞEHRİ</small></div><nav id="nav" hidden><button data-page="home" data-extra hidden>⌂ Ana üs</button><button data-page="algorithm" data-extra hidden>🤖 Algoritma</button><button data-page="city">Şehrim</button><button data-page="repair">Atölye</button><button data-page="robotics">Robotik</button><button data-page="quiz">Yarışma</button><button data-page="classroom">Sınıfım</button><button id="myRobot">Robotum</button><button data-page="projects" data-extra hidden>▤ Projelerim</button></nav><div id="account"></div></header><div class="preview-note">ROBO LAB / SINIF ATÖLYESİ · Kayıtlar ortak sunucuda saklanır. Ortak bilgisayardan ayrılırken çıkış yap.</div><main id="app"><div class="panel">Atölye yükleniyor…</div></main><div id="toast" role="status"></div><script defer src="/js/shell.js"></script><script defer src="/js/algorithm.js"></script><script defer src="/js/studio.js"></script><script defer src="/js/circuit-model.js"></script><script defer src="/js/projects.js"></script><script defer src="/js/repair.js"></script><script defer src="/js/workbench.js"></script><script type="module" src="/js/renderer.js"></script><script defer src="/js/auth-preview.js"></script><script defer src="/js/city-map.js"></script><script defer src="/js/city.js"></script><script defer src="/js/city-teacher.js"></script><script defer src="/js/robotics.js"></script><script type="module" src="/js/robotics-models.js"></script><script defer src="/js/quiz.js"></script><script defer src="/js/platform.js"></script></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RoboLab • Mucitler Şehri — 3B Elektronik ve Arduino Robotik Atölyesi</title>
+  <meta name="description" content="RoboLab • Mucitler Şehri: K–12 sınıfları için etkileşimli 3B elektronik devre, otomasyon ve Arduino Uno R3 robotik kodlama atölyesi.">
+  <meta name="theme-color" content="#0b1527">
+  <meta property="og:title" content="RoboLab • Mucitler Şehri">
+  <meta property="og:description" content="Piko ile 6 bölgeyi keşfet, 36 devre ve otomasyon görevi ile 10 3B Arduino Uno R3 robotik projesini tamamla.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:url" content="https://robokodlama.vercel.app/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1527'/%3E%3Cpolygon points='32,10 52,21 52,43 32,54 12,43 12,21' fill='none' stroke='%2364efce' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%2364efce'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/accessibility.css">
+  <link rel="stylesheet" href="/auth.css">
+  <link rel="stylesheet" href="/vendor/daisyui-workshop.css">
+  <link rel="stylesheet" href="/workshop.css">
+  <link rel="stylesheet" href="/city.css">
+  <link rel="stylesheet" href="/robotics.css">
+  <link rel="stylesheet" href="/quiz.css">
+</head>
+<body>
+  <header>
+    <div class="brand">⬡ <b>ROBO<span>LAB</span></b><small>MUCİTLER ŞEHRİ</small></div>
+    <nav id="nav" hidden>
+      <button data-page="home" data-extra hidden>⌂ Ana üs</button>
+      <button data-page="algorithm" data-extra hidden>🤖 Algoritma</button>
+      <button data-page="city">Şehrim</button>
+      <button data-page="repair">Atölye</button>
+      <button data-page="robotics">Robotik</button>
+      <button data-page="quiz">Yarışma</button>
+      <button data-page="classroom">Sınıfım</button>
+      <button id="myRobot">Robotum</button>
+      <button data-page="projects" data-extra hidden>▤ Projelerim</button>
+    </nav>
+    <div id="account"></div>
+  </header>
+  <div class="preview-note">ROBO LAB / SINIF ATÖLYESİ · Kayıtlar ortak sunucuda saklanır. Ortak bilgisayardan ayrılırken çıkış yap.</div>
+  <main id="app"><div class="panel">Atölye yükleniyor…</div></main>
+  <footer class="site-footer" aria-label="Platform bilgileri ve gizlilik">
+    <div class="site-footer-inner">
+      <span class="site-footer-brand">⬡ <b>RoboLab</b> · Mucitler Şehri · K–12 Elektronik &amp; Arduino Robotik Atölyesi</span>
+      <nav class="site-footer-links" aria-label="Yasal ve bilgilendirme bağlantıları">
+        <button type="button" data-site-info="kvkk">KVKK &amp; Gizlilik</button>
+        <button type="button" data-site-info="safety">Kullanım &amp; Güvenlik</button>
+        <button type="button" data-site-info="about">Hakkında &amp; Müfredat</button>
+      </nav>
+    </div>
+  </footer>
+  <dialog id="siteInfoDialog" class="site-info-dialog" aria-labelledby="siteInfoTitle">
+    <div class="site-info-head">
+      <h2 id="siteInfoTitle">Bilgilendirme</h2>
+      <form method="dialog"><button type="submit" class="site-info-close">Kapat</button></form>
+    </div>
+    <div id="siteInfoBody" class="site-info-body"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script defer src="/js/shell.js"></script>
+  <script defer src="/js/algorithm.js"></script>
+  <script defer src="/js/studio.js"></script>
+  <script defer src="/js/circuit-model.js"></script>
+  <script defer src="/js/projects.js"></script>
+  <script defer src="/js/repair.js"></script>
+  <script defer src="/js/workbench.js"></script>
+  <script type="module" src="/js/renderer.js"></script>
+  <script defer src="/js/auth-preview.js"></script>
+  <script defer src="/js/city-map.js"></script>
+  <script defer src="/js/city.js"></script>
+  <script defer src="/js/city-teacher.js"></script>
+  <script defer src="/js/robotics.js"></script>
+  <script type="module" src="/js/robotics-models.js"></script>
+  <script defer src="/js/quiz.js"></script>
+  <script defer src="/js/platform.js"></script>
+</body>
+</html>

@@ -587,3 +587,47 @@ body:has(.repair) main {
   .repair .rlegend :is(.rviews, .rzoom) { flex: none; flex-wrap: nowrap; }
   .repair #inspectPart { flex: 1 1 55px; min-width: 0; }
 }
+
+.repair .rfault-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ecc6cf;
+  background: #fff3f6;
+  color: #5d182d;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.repair .rfault-alert[data-severity="danger"] {
+  border-inline-start: 4px solid #c92a49;
+  background: #fff0f3;
+}
+.repair .rfault-alert[data-severity="warning"] {
+  border-bottom-color: #eed6a5;
+  border-inline-start: 4px solid #c97d10;
+  background: #fff9eb;
+  color: #5b3b09;
+}
+.repair .rfault-icon {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  flex: none;
+}
+.repair .rfault-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.repair .rfault-body strong {
+  font-size: .85rem;
+  color: inherit;
+}
+.repair .rfault-body p {
+  color: inherit;
+  font-size: .8rem;
+  opacity: .92;
+}
+.repair .rfault-fix {
+  opacity: 1 !important;
+}

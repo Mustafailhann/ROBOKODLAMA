@@ -482,7 +482,7 @@ class ApplicationHandler:
             return
         root = (ROOT/'static').resolve()
         target = (root/('index.html' if path == '/' else path.lstrip('/'))).resolve()
-        if not target.is_relative_to(root) or not target.is_file() or target.suffix not in ('.html', '.js', '.css', '.svg', '.png', '.woff2'):
+        if not target.is_relative_to(root) or not target.is_file() or target.suffix not in ('.html', '.js', '.css', '.svg', '.png', '.woff2', '.txt', '.xml'):
             raise APIError(404, 'Dosya bulunamadı.')
         data = target.read_bytes()
         rel = target.relative_to(root).as_posix()
@@ -494,7 +494,7 @@ class ApplicationHandler:
             cache = 'public, max-age=0, must-revalidate, s-maxage=3600'
         self.send_response(200)
         self.headers_common(cache)
-        self.send_header('Content-Type', {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html'}.get(target.suffix, mimetypes.guess_type(target)[0] or 'application/octet-stream')+'; charset=utf-8')
+        self.send_header('Content-Type', {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.txt': 'text/plain', '.xml': 'application/xml'}.get(target.suffix, mimetypes.guess_type(target)[0] or 'application/octet-stream')+'; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
         self.wfile.write(data)

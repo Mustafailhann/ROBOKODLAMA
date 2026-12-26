@@ -77,6 +77,44 @@ async function resolveRobotConflict(useLocal){
  }
 }
 
+const RB_PWM_PINS=new Set(['D3','D5','D6','D9','D10','D11']);
+const RB_ANALOG_PINS=new Set(['A0','A1','A2','A3']);
+const RB_PWM_DEVICES=new Set(['fan','motorL','motorR']);
+const RB_PLOT_COLORS=['#64efce','#66cfff','#ffcf64','#ff7b93','#c7a4ff','#9ef08c'];
+
+function rbLocalSafety(mission,draft){
+ const notes=[];
+ for(const wire of mission.wiring){
+  const actual=draft.pins[wire.id];
+  if(!actual||actual===wire.pin)continue;
+  const expectAnalog=RB_ANALOG_PINS.has(wire.pin);
+  const actualAnalog=RB_ANALOG_PINS.has(actual);
+  if(expectAnalog&&!actualAnalog){
+   notes.push({
+    code:'analog_on_digital',severity:'warning',
+    title:`Analog Sensör Dijital Pinde (${actual})`,
+    physics:`${wire.terminal} analog gerilim (0–5 V / 0–1023 ADC) üretir. analogRead() yalnızca A0–A3 pinlerinde çalışır.`,
+    fix:`Kabloyu ${wire.pin} analog giriş pinine bağla.`
+   });
+  }else if(RB_PWM_DEVICES.has(wire.device)&&!RB_PWM_PINS.has(actual)){
+   notes.push({
+    code:'pwm_missing',severity:'warning',
+    title:`PWM Desteği Olmayan Pin (${actual})`,
+    physics:`${wire.terminal} hız kontrolü için PWM (~) sinyali gerektirir. ${actual} pini analogWrite() desteklemez.`,
+    fix:`Kabloyu PWM (~) destekli ${wire.pin} pinine taşı (D3, D5, D6, D9, D10, D11).`
+   });
+  }else if(!expectAnalog&&actualAnalog){
+   notes.push({
+    code:'digital_on_analog',severity:'warning',
+    title:`Dijital Sinyal Analog Pinde (${actual})`,
+    physics:`${wire.terminal} dijital sinyal hattıdır; analog pin yerine dijital pin grubuna bağlanmalıdır.`,
+    fix:`${wire.terminal} ucunu ${wire.pin} pinine taşı.`
+   });
+  }
+ }
+ return notes;
+}
+
 const rbPlayControls={
  'servis-butonu':[
   {label:'Butona bas',inputs:{button:1}},
@@ -189,12 +227,18 @@ function mountRobotBench(id){
   selectedWire:null,
   selectedPin:null,
   faultyIds:[],
+  safetyNotes:[],
   hintPins:[],
   hoverInfo:null,
   status:'Eksik veya yanlış kablo bağlantısını bulup 3B sahnede düzelt, ardından Devreyi test et düğmesine bas.',
   tone:'',
   solved:completed,
   activePlay:null,
+  liveInputs:Object.fromEntries(mission.inputs.map(spec=>[spec.id,spec.initial])),
+  serialOpen:false,
+  serialTab:'monitor',
+  serialEntries:[],
+  serialStart:Date.now(),
   busy:false,
   frames:[],
   frame:0,
@@ -223,6 +267,7 @@ function mountRobotBench(id){
      <button id="rbTest" type="button" class="rl-btn rl-btn-primary">Devreyi test et</button>
      <button id="rbReset" type="button" class="rl-btn rl-btn-outline">Sıfırla</button>
      <button id="rbHint" type="button" class="rl-btn rl-btn-ghost">İpucu</button>
+     <button id="rbSerialToggle" type="button" class="rl-btn rl-btn-outline" aria-expanded="false">Seri Monitör</button>
      <button id="rbSketch" type="button" class="rl-btn rl-btn-outline" hidden>Arduino kodu</button>
      <button id="rbNext" type="button" class="rl-btn rl-btn-outline" hidden><span>Sonraki görev</span><b aria-hidden="true">→</b></button>
     </div>
@@ -235,11 +280,37 @@ function mountRobotBench(id){
      <button id="rbReplay" type="button" class="rl-btn rl-btn-sm rl-btn-outline" hidden>Tekrar izle</button>
     </div>
    </div>
+   <aside class="rfault-alert" id="rbSafetyAlert" role="alert" hidden></aside>
 
    <div class="rb-playbar" id="rbPlaybar" role="group" aria-label="Çalışan düzeneği dene" hidden>
-    <span class="rb-playbar-label">Düzeneği kendin dene:</span>
-    <div id="rbPlayButtons" class="rb-playbar-buttons"></div>
+    <div class="rb-playbar-row">
+     <span class="rb-playbar-label">Düzeneği kendin dene:</span>
+     <div id="rbPlayButtons" class="rb-playbar-buttons"></div>
+    </div>
+    <div id="rbLiveSliders" class="rb-live-sliders"></div>
    </div>
+
+   <section class="rb-serial" id="rbSerialPanel" aria-label="Sanal Arduino Seri Monitör ve Çizici" hidden>
+    <div class="rb-serial-head">
+     <div class="rb-serial-tabs" role="tablist" aria-label="Seri araç görünümü">
+      <button type="button" role="tab" data-rbserial="monitor" aria-selected="true" class="ractive">Seri Monitör</button>
+      <button type="button" role="tab" data-rbserial="plotter" aria-selected="false">Seri Çizici (Plotter)</button>
+     </div>
+     <span class="rb-baud">9600 baud · UNO R3</span>
+     <div class="rb-serial-actions">
+      <button type="button" id="rbSerialCopy" class="rl-btn rl-btn-sm rl-btn-ghost">Kopyala</button>
+      <button type="button" id="rbSerialCsv" class="rl-btn rl-btn-sm rl-btn-ghost">CSV</button>
+      <button type="button" id="rbSerialClear" class="rl-btn rl-btn-sm rl-btn-ghost">Temizle</button>
+     </div>
+    </div>
+    <div id="rbSerialMonitorPane" class="rb-serial-pane">
+     <pre id="rbSerialLog" class="rb-serial-log" aria-live="polite"></pre>
+    </div>
+    <div id="rbSerialPlotPane" class="rb-serial-pane rb-plot-pane" hidden>
+     <div id="rbPlotLegend" class="rb-plot-legend"></div>
+     <canvas id="rbSerialCanvas" width="900" height="165" aria-label="Canlı sensör ve çıkış grafiği"></canvas>
+    </div>
+   </section>
 
    <section class="rconflict" id="rbConflict" aria-labelledby="rbConflictTitle" hidden>
     <div role="status">
@@ -331,6 +402,39 @@ function mountRobotBench(id){
  $('#rbTest').onclick=run(()=>rbRunAction('test'));
  $('#rbReset').onclick=run(()=>rbRunAction('reset'));
  $('#rbHint').onclick=run(()=>rbRunAction('hint'));
+ $('#rbSerialToggle').onclick=()=>{
+  bench.serialOpen=!bench.serialOpen;
+  rbRenderSerial();
+ };
+ document.querySelectorAll('[data-rbserial]').forEach(btn=>{
+  btn.onclick=()=>{
+   bench.serialTab=btn.dataset.rbserial;
+   rbRenderSerial();
+  };
+ });
+ $('#rbSerialClear').onclick=()=>{
+  bench.serialEntries=[];
+  bench.serialStart=Date.now();
+  rbRenderSerial();
+ };
+ $('#rbSerialCopy').onclick=async()=>{
+  const text=rbFormatSerialText(bench);
+  if(!text){toast('Kopyalanacak seri veri yok.');return}
+  try{await navigator.clipboard.writeText(text);toast('Seri monitör çıktısı kopyalandı.');}
+  catch(_){toast('Panoya kopyalanamadı.');}
+ };
+ $('#rbSerialCsv').onclick=()=>{
+  const samples=bench.serialEntries.filter(e=>e.frame);
+  if(!samples.length){toast('İndirilecek ölçüm verisi yok.');return}
+  const inCols=mission.inputs.map(s=>s.id), outCols=mission.outputs.map(s=>s.id);
+  const header=['t_ms',...inCols,...outCols,'rule'].join(',');
+  const rows=samples.map(e=>[e.ms,...inCols.map(k=>e.frame.inputs[k]),...outCols.map(k=>e.frame.outputs[k]),e.frame.rule??''].join(','));
+  const blob=new Blob([[header,...rows].join('\n')+'\n'],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=mission.id+'_serial.csv'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  $('#rbSketch').onclick=run(()=>openArduinoSketch());
  $('#rbReplay').onclick=()=>{if(bench.frames.length)rbPlayFrames(bench.frames)};
  $('#rbNext').onclick=run(async()=>{
@@ -453,6 +557,7 @@ function rbWireEdited(message){
  bench.solved=false;
  bench.activePlay=null;
  bench.faultyIds=[];
+ bench.safetyNotes=rbLocalSafety(bench.mission,bench.draft);
  bench.hintPins=[];
  bench.frames=[];
  bench.tone='';
@@ -708,14 +813,159 @@ function rbRefresh(){
  rbRenderCoach();
  rbRenderMissionsDialog();
  rbRenderConnectionsDialog();
+ rbRenderSafety();
  rbRenderPlaybar();
+ rbRenderSerial();
  rbUpdateReadout();
  rbUpdateCaption();
  renderRobotConflict();
 }
 
+function rbRenderSafety(){
+ const bench=robotBench,box=$('#rbSafetyAlert');
+ if(!bench||!box)return;
+ const notes=bench.safetyNotes?.length?bench.safetyNotes:rbLocalSafety(bench.mission,bench.draft);
+ const first=notes[0];
+ box.hidden=!first;
+ if(!first){box.innerHTML='';return}
+ box.dataset.severity=first.severity||'warning';
+ const extra=notes.length>1?` <span class="rfault-more">(+${notes.length-1} ek uyarı)</span>`:'';
+ box.innerHTML=`<span class="rfault-icon" aria-hidden="true">${first.severity==='danger'?'⚡':'⚠️'}</span>
+  <div class="rfault-body">
+   <strong>${esc(first.title)}${extra}</strong>
+   <p>${esc(first.physics)}</p>
+   <p class="rfault-fix"><b>Çözüm:</b> ${esc(first.fix)}</p>
+  </div>`;
+}
+
+function rbSerialAppend(frame,note=''){
+ const bench=robotBench;
+ if(!bench)return;
+ const ms=Date.now()-bench.serialStart;
+ bench.serialEntries.push({ms,frame:frame?structuredClone(frame):null,note});
+ if(bench.serialEntries.length>120)bench.serialEntries.splice(0,bench.serialEntries.length-120);
+ rbRenderSerial();
+}
+
+function rbFormatSerialTime(ms){
+ const totalSec=ms/1000;
+ const mins=Math.floor(totalSec/60);
+ const secs=(totalSec%60).toFixed(1).padStart(4,'0');
+ return `${String(mins).padStart(2,'0')}:${secs}`;
+}
+
+function rbFormatSerialLine(mission,entry){
+ const ts=`[${rbFormatSerialTime(entry.ms)}]`;
+ if(entry.note&&!entry.frame)return `${ts} ${entry.note}`;
+ const f=entry.frame;
+ const ins=mission.inputs.map(s=>`${s.id}=${f.inputs[s.id]}${s.unit?' '+s.unit:''}`).join('  ');
+ const outs=mission.outputs.map(s=>`${s.id}=${f.outputs[s.id]}${s.unit?' '+s.unit:''}`).join('  ');
+ const ruleTag=typeof f.rule==='number'?`  [Kural #${f.rule+1}]`:'';
+ return `${ts} ${ins}  |  ${outs}${ruleTag}`;
+}
+
+function rbFormatSerialText(bench){
+ return bench.serialEntries.map(e=>rbFormatSerialLine(bench.mission,e)).join('\n');
+}
+
+function rbDrawSerialPlot(bench){
+ const canvas=$('#rbSerialCanvas'),legend=$('#rbPlotLegend');
+ if(!canvas||!legend)return;
+ const {mission}=bench;
+ const channels=[
+  ...mission.inputs.map((s,i)=>({id:s.id,label:s.name,unit:s.unit,min:s.min,max:s.max,kind:'in',color:RB_PLOT_COLORS[i%RB_PLOT_COLORS.length]})),
+  ...mission.outputs.map((s,i)=>({id:s.id,label:s.name,unit:s.unit,min:s.min,max:s.max,kind:'out',color:RB_PLOT_COLORS[(mission.inputs.length+i)%RB_PLOT_COLORS.length]}))
+ ];
+ const samples=bench.serialEntries.filter(e=>e.frame).slice(-36);
+ const latest=samples.at(-1)?.frame;
+ legend.innerHTML=channels.map(ch=>{
+  const val=latest?(ch.kind==='in'?latest.inputs[ch.id]:latest.outputs[ch.id]):'—';
+  return `<span class="rb-plot-key" style="--ch:${ch.color}"><i></i>${esc(ch.label)}: <b>${val}${latest&&ch.unit?' '+esc(ch.unit):''}</b></span>`;
+ }).join('');
+
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ const cssW=canvas.clientWidth||680, cssH=160;
+ if(canvas.width!==Math.round(cssW*dpr)||canvas.height!==Math.round(cssH*dpr)){
+  canvas.width=Math.round(cssW*dpr); canvas.height=Math.round(cssH*dpr);
+ }
+ const ctx=canvas.getContext('2d');
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ ctx.clearRect(0,0,cssW,cssH);
+ ctx.fillStyle='#0a1726';
+ ctx.fillRect(0,0,cssW,cssH);
+
+ const padL=36,padR=14,padT=14,padB=20;
+ const plotW=cssW-padL-padR, plotH=cssH-padT-padB;
+ ctx.strokeStyle='#1e3650';
+ ctx.lineWidth=1;
+ ctx.font='11px ui-monospace, SFMono-Regular, monospace';
+ ctx.fillStyle='#7fa2c2';
+ for(const frac of [0,0.25,0.5,0.75,1]){
+  const y=padT+plotH*(1-frac);
+  ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+plotW,y); ctx.stroke();
+  ctx.fillText(`${Math.round(frac*100)}%`,4,y+4);
+ }
+
+ if(!samples.length){
+  ctx.fillStyle='#86a8c6';
+  ctx.font='12px system-ui, sans-serif';
+  ctx.fillText('Grafik için devreyi test et veya sensör değerlerini değiştir…',padL+12,padT+plotH/2);
+  return;
+ }
+
+ const count=Math.max(samples.length-1,1);
+ for(const ch of channels){
+  const span=(ch.max-ch.min)||1;
+  ctx.strokeStyle=ch.color;
+  ctx.lineWidth=2.2;
+  ctx.beginPath();
+  samples.forEach((entry,idx)=>{
+   const raw=ch.kind==='in'?entry.frame.inputs[ch.id]:entry.frame.outputs[ch.id];
+   const norm=Math.max(0,Math.min(1,(raw-ch.min)/span));
+   const x=samples.length===1?padL+plotW:padL+(idx/count)*plotW;
+   const y=padT+plotH*(1-norm);
+   if(idx===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  // Endpoint dot
+  const lastRaw=ch.kind==='in'?latest.inputs[ch.id]:latest.outputs[ch.id];
+  const lastNorm=Math.max(0,Math.min(1,(lastRaw-ch.min)/span));
+  ctx.fillStyle=ch.color;
+  ctx.beginPath();
+  ctx.arc(padL+plotW,padT+plotH*(1-lastNorm),3.5,0,Math.PI*2);
+  ctx.fill();
+ }
+}
+
+function rbRenderSerial(){
+ const bench=robotBench,panel=$('#rbSerialPanel'),toggle=$('#rbSerialToggle');
+ if(!bench||!panel||!toggle)return;
+ const sampleCount=bench.serialEntries.filter(e=>e.frame).length;
+ toggle.setAttribute('aria-expanded',String(bench.serialOpen));
+ toggle.classList.toggle('ractive',bench.serialOpen);
+ toggle.textContent=sampleCount?`Seri Monitör (${sampleCount})`:'Seri Monitör';
+ panel.hidden=!bench.serialOpen;
+ if(!bench.serialOpen)return;
+ document.querySelectorAll('[data-rbserial]').forEach(btn=>{
+  const active=btn.dataset.rbserial===bench.serialTab;
+  btn.classList.toggle('ractive',active);
+  btn.setAttribute('aria-selected',String(active));
+ });
+ $('#rbSerialMonitorPane').hidden=bench.serialTab!=='monitor';
+ $('#rbSerialPlotPane').hidden=bench.serialTab!=='plotter';
+ if(bench.serialTab==='monitor'){
+  const logEl=$('#rbSerialLog');
+  logEl.textContent=bench.serialEntries.length
+   ?rbFormatSerialText(bench)
+   :'// Seri Monitör hazır (9600 baud). Devreyi test ettiğinde veya sensörleri denediğinde ölçümler burada görünür.';
+  logEl.scrollTop=logEl.scrollHeight;
+ }else{
+  rbDrawSerialPlot(bench);
+ }
+}
+
 function rbRenderPlaybar(){
- const bench=robotBench,bar=$('#rbPlaybar'),box=$('#rbPlayButtons');
+ const bench=robotBench,bar=$('#rbPlaybar'),box=$('#rbPlayButtons'),sliders=$('#rbLiveSliders');
  if(!bench||!bar||!box)return;
  const controls=rbPlayControls[bench.mission.id]||[];
  const show=bench.solved&&bench.scene==='world'&&controls.length>0;
@@ -735,6 +985,30 @@ function rbRenderPlaybar(){
   button.classList.toggle('ractive',active);
   button.setAttribute('aria-pressed',String(active));
  });
+ if(sliders&&sliders.dataset.mission!==bench.mission.id){
+  sliders.dataset.mission=bench.mission.id;
+  sliders.innerHTML=bench.mission.inputs.map(spec=>{
+   const val=bench.liveInputs[spec.id]??spec.initial;
+   if(spec.max===1){
+    return `<label class="rb-slider-field"><span>${esc(spec.name)}</span>
+     <input type="checkbox" data-rblive="${spec.id}" ${val?'checked':''}>
+     <b data-rbliveval="${spec.id}">${esc(robotFieldValue(spec,val))}</b></label>`;
+   }
+   return `<label class="rb-slider-field"><span>${esc(spec.name)}</span>
+    <input type="range" min="${spec.min}" max="${spec.max}" value="${val}" data-rblive="${spec.id}">
+    <b data-rbliveval="${spec.id}">${esc(robotFieldValue(spec,val))}</b></label>`;
+  }).join('')+`<button type="button" id="rbSendLive" class="rl-btn rl-btn-sm rl-btn-primary">Değeri gönder</button>`;
+  sliders.querySelectorAll('[data-rblive]').forEach(input=>{
+   input.oninput=()=>{
+    const spec=bench.mission.inputs.find(s=>s.id===input.dataset.rblive);
+    const num=input.type==='checkbox'?(input.checked?1:0):Number(input.value);
+    bench.liveInputs[spec.id]=num;
+    const out=sliders.querySelector(`[data-rbliveval="${spec.id}"]`);
+    if(out)out.textContent=robotFieldValue(spec,num);
+   };
+  });
+  on('#rbSendLive',()=>rbTriggerInputs({...bench.liveInputs},null));
+ }
 }
 
 async function rbTriggerPlay(index){
@@ -742,15 +1016,35 @@ async function rbTriggerPlay(index){
  if(!bench||bench.busy||!bench.solved)return;
  const control=(rbPlayControls[bench.mission.id]||[])[index];
  if(!control)return;
+ Object.assign(bench.liveInputs,control.inputs);
+ const sliders=$('#rbLiveSliders');
+ if(sliders){
+  for(const [k,v] of Object.entries(control.inputs)){
+   const spec=bench.mission.inputs.find(s=>s.id===k);
+   const el=sliders.querySelector(`[data-rblive="${k}"]`);
+   if(el){
+    if(el.type==='checkbox')el.checked=Boolean(v); else el.value=v;
+   }
+   const out=sliders.querySelector(`[data-rbliveval="${k}"]`);
+   if(out&&spec)out.textContent=robotFieldValue(spec,v);
+  }
+ }
+ return rbTriggerInputs(control.inputs,index);
+}
+
+async function rbTriggerInputs(inputs,activeIndex){
+ const bench=robotBench;
+ if(!bench||bench.busy||!bench.solved)return;
  rbStopPlayback();
- bench.activePlay=index;
+ bench.activePlay=activeIndex;
  rbRenderPlaybar();
  try{
-  const result=await api('robotics/run',{mission:bench.mission.id,draft:bench.draft,inputs:control.inputs});
+  const result=await api('robotics/run',{mission:bench.mission.id,draft:bench.draft,inputs});
   if(robotBench!==bench)return;
   if(result.wiring){
    bench.solved=false;
    bench.faultyIds=result.wiring.map(item=>item.id);
+   bench.safetyNotes=result.safety||rbLocalSafety(bench.mission,bench.draft);
    bench.tone='bad';
    bench.status='🔧 '+result.message;
    rbSetScene('circuit');
@@ -767,6 +1061,7 @@ async function rbTriggerPlay(index){
     if(robotBench!==bench||!bench.frames[i])return;
     bench.frame=i;
     bench.view?.frame(bench.frames[i],i===0);
+    rbSerialAppend(bench.frames[i]);
     rbUpdateReadout();
     if(i+1<bench.frames.length)bench.timer=setTimeout(()=>step(i+1),360);
    };
@@ -775,6 +1070,7 @@ async function rbTriggerPlay(index){
    bench.frames=frames;
    bench.frame=0;
    bench.view?.frame(frames[0],false);
+   rbSerialAppend(frames[0]);
    rbUpdateReadout();
   }
  }catch(error){
@@ -815,6 +1111,7 @@ function rbPlayFrames(frames){
   if(robotBench!==bench||!bench.frames[index])return;
   bench.frame=index;
   bench.view?.frame(bench.frames[index],index===0);
+  rbSerialAppend(bench.frames[index]);
   rbUpdateReadout();
   if(index+1<bench.frames.length){
    bench.timer=setTimeout(()=>step(index+1),950);
@@ -854,6 +1151,7 @@ async function rbRunAction(action){
   if(action==='reset'){
    bench.draft=structuredClone(result.progress.draft);
    bench.faultyIds=[];
+   bench.safetyNotes=rbLocalSafety(bench.mission,bench.draft);
    bench.hintPins=[];
    bench.selectedWire=null;
    bench.selectedPin=null;
@@ -880,9 +1178,11 @@ async function rbRunAction(action){
   // action === 'test'
   if(result.wiring){
    bench.faultyIds=result.wiring.map(item=>item.id);
+   bench.safetyNotes=result.safety||rbLocalSafety(bench.mission,bench.draft);
    bench.hintPins=[];
    bench.tone='bad';
    bench.status='🔧 '+result.message;
+   rbSerialAppend(null,`[UYARI] ${result.message}`);
    if(bench.scene!=='circuit')rbSetScene('circuit');
    rbRefresh();
    rbSync3D();
@@ -890,11 +1190,13 @@ async function rbRunAction(action){
   }
   if(result.ok){
    bench.faultyIds=[];
+   bench.safetyNotes=[];
    bench.hintPins=[];
    bench.solved=true;
    bench.tone='good';
    const reward=previousDone?'3/3 yıldızın korundu.':'3 yıldız ve +50 XP kazandın!';
    bench.status=`🎉 Görev tamamlandı! ${result.message} ${reward}`;
+   rbSerialAppend(null,`[TEST OK] ${bench.mission.title} · 9600 baud akış başladı`);
    playCitySound([523,659,784,1046]);
    if(!previousDone)toast(`+50 XP · ${bench.mission.title} tamamlandı!`);
    rbPlayFrames(result.frames);

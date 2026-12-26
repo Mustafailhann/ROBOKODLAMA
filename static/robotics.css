@@ -114,12 +114,144 @@
 }
 .rb-playbar {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line, #dbe3ed);
+  background: #edf9f5;
+}
+.rb-playbar-row {
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--line, #dbe3ed);
-  background: #edf9f5;
+}
+.rb-live-sliders {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 6px;
+  border-top: 1px dashed #b9dfd4;
+}
+.rb-slider-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .78rem;
+  color: #16443d;
+  font-weight: 600;
+}
+.rb-slider-field input[type="range"] {
+  width: 112px;
+  accent-color: #0b7164;
+}
+.rb-slider-field b {
+  min-width: 54px;
+  font-variant-numeric: tabular-nums;
+  color: #0b5d53;
+}
+.rb-serial {
+  border-bottom: 1px solid #263f57;
+  background: #0d1d2f;
+  color: #dff2ff;
+}
+.rb-serial-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #21374d;
+  background: #112438;
+}
+.rb-serial-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+.rb-serial-tabs button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid #2d4862;
+  border-radius: 7px;
+  background: #162d44;
+  color: #b7d3ea;
+  font-size: .78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rb-serial-tabs button.ractive {
+  border-color: #5ee6ca;
+  background: #143f46;
+  color: #9bf7e4;
+}
+.rb-baud {
+  font: 600 .74rem ui-monospace, SFMono-Regular, monospace;
+  color: #82c8bd;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #0f2c35;
+  border: 1px solid #265a62;
+}
+.rb-serial-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+.rb-serial-actions .rl-btn {
+  min-height: 26px !important;
+  padding: 3px 8px !important;
+  font-size: .75rem !important;
+  color: #cfe4f7 !important;
+  border-color: #314b66 !important;
+}
+.rb-serial-pane {
+  padding: 8px 10px;
+}
+.rb-serial-log {
+  margin: 0;
+  max-height: 155px;
+  overflow: auto;
+  font: 500 .76rem/1.48 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #b7f5e4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rb-plot-pane {
+  display: grid;
+  gap: 6px;
+}
+.rb-plot-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: .76rem;
+  color: #cde3f6;
+}
+.rb-plot-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rb-plot-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ch, #64efce);
+  display: inline-block;
+}
+#rbSerialCanvas {
+  display: block;
+  width: 100%;
+  height: 160px;
+  border: 1px solid #233c55;
+  border-radius: 8px;
+  background: #0a1726;
+}
+.rfault-more {
+  font-weight: 600;
+  opacity: .8;
+  font-size: .76rem;
 }
 .rb-playbar-label {
   font-size: .8rem;
