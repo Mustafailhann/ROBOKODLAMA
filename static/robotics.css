@@ -1,0 +1,240 @@
+/* Unified Atölye-style layout for the 3D Robotics Workbench. */
+.city .cityRobotProjects {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+  padding: 12px 15px;
+  border: 1px solid #3c6072;
+  border-radius: 12px;
+  background: #183442;
+}
+.city .cityRobotProjects b { color: #a4f7df; }
+.city .cityRobotProjects p { font-size: .875rem; }
+.city .cityRobotProjects button { white-space: nowrap; }
+.repair #rRobotProjects { width: fit-content; }
+
+.rb-work-shell .rscene {
+  position: relative;
+}
+.rb-work-shell #rbGoalStars {
+  display: inline-flex;
+  border-radius: 6px;
+  padding: 3px 5px;
+  background: #fff4de;
+  font-size: .91rem;
+}
+.rb-work-shell #rbOpenBrief {
+  min-height: 34px;
+  padding-inline: 7px;
+  color: #1e675e;
+  white-space: nowrap;
+}
+.rb-work-shell #rbNext {
+  gap: 5px;
+  --rl-btn-fg: #075849;
+  --rl-btn-border: #7db8a9;
+}
+.rb-work-shell #rbFit b { display: none; }
+.rb-work-shell #rbXpBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: #215e56;
+  font-size: .8125rem;
+  font-weight: 750;
+}
+.rb-work-shell #rbProgress { display: block; width: 100%; }
+.rb-work-shell #rbOpenConnections { white-space: nowrap; }
+.rb-work-shell #rbWireCount {
+  min-width: 1.1em;
+  border-radius: 1em;
+  padding: 2px 5px;
+  background: #e3edf6;
+  color: #2d4e67;
+  text-align: center;
+  font-size: .75rem;
+}
+.rb-work-shell #rbTries { margin-inline-start: auto; white-space: nowrap; }
+.rb-work-shell #rbScene:focus-visible { outline: 3px solid #53e6c7; outline-offset: -3px; }
+.rb-scene-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.rb-scene-wrap canvas.is-dragging {
+  cursor: grabbing;
+}
+.rb-drag-cable {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+#rbSceneFallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: #d6ecf7;
+  font-size: .95rem;
+}
+.rb-scene-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--line, #dbe3ed);
+  border-radius: 9px;
+  background: #eef4f9;
+}
+.rb-scene-switch button {
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  font-size: .78rem !important;
+}
+.rb-mode-hint {
+  margin-inline-start: auto;
+  font-size: .78rem !important;
+  color: var(--muted, #485e77);
+}
+.rb-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rb-playbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line, #dbe3ed);
+  background: #edf9f5;
+}
+.rb-playbar-label {
+  font-size: .8rem;
+  font-weight: 750;
+  color: #0b5d53;
+}
+.rb-playbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.rb-playbar .rl-btn.ractive {
+  background: #0b7164;
+  border-color: #0b7164;
+  color: #fff;
+}
+.rb-wire-dialog-list {
+  display: grid;
+  gap: 6px;
+}
+.rb-wire-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid #d5e1ec;
+  border-inline-start: 4px solid var(--wire, #48b8b0);
+  border-radius: 8px;
+  background: #f8fbfe;
+}
+.rb-wire-item.error {
+  border-color: #e49aa8;
+  border-inline-start-color: #cf3d59;
+  background: #fff4f6;
+}
+.rb-wire-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--wire, #48b8b0);
+  flex: none;
+}
+.rb-wire-name {
+  flex: 1;
+  min-width: 0;
+}
+.rb-wire-name b {
+  display: block;
+  font-size: .84rem;
+  color: #162e46;
+}
+.rb-wire-name small {
+  display: block;
+  font-size: .74rem;
+  color: #516a82;
+}
+.rb-wire-item select {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #b8cadb;
+  border-radius: 7px;
+  background: #fff;
+  color: #17344d;
+  font: 600 .8rem system-ui, sans-serif;
+}
+.rb-detail {
+  padding: 8px 10px;
+  border: 1px solid #dbe4ee;
+  border-radius: 8px;
+  background: #f7fafc;
+  margin-top: 8px;
+}
+.rb-detail summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #1d3c56;
+}
+.rb-signal-list dt {
+  margin-top: 6px;
+  font-weight: 700;
+  color: #1a3750;
+}
+.rb-signal-list dd {
+  margin: 2px 0 4px;
+  font-size: .82rem;
+  color: #465f77;
+}
+.rb-callout {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #b9e3d8;
+  background: #effaf6;
+  margin: 8px 0;
+}
+.rb-callout b { color: #0e6056; }
+.rb-sketch {
+  max-height: 44dvh;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 8px;
+  color: #d9efe9;
+  background: #0d2132;
+  border: 1px solid #3c606f;
+  font-size: .76rem;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .rb-mode-hint {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+  .city .cityRobotProjects {
+    flex-wrap: wrap;
+  }
+}

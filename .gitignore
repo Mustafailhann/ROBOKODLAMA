@@ -1,0 +1,17 @@
+.vercel/
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,36 @@
+/* Preserve the prototype's visual language while improving classroom readability. */
+body{font-size:16px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #22b8cf;outline-offset:3px}button{min-height:36px}label{font-size:14px}.brand small{font-size:12px}.preview-note{font-size:14px;padding:8px}.syncstate{display:inline-block;margin-left:18px;color:#15715e;font-weight:700}.sync-error{color:#ad2848}.center{text-align:center}.tabs{margin-bottom:18px}.login h2{margin-top:15px}.login p{font-size:15px}.dashboard-progress{margin-bottom:20px}.executing{outline:3px solid #ffc451;transform:translateX(5px)}.table-scroll{overflow:auto}.table-scroll table{min-width:800px}.studio2 .tiny,.inspector label,.inspector input,.inspector select,.inspector button,.template,.toolbar button,.simulation button,.simulation .status,.catalog button{font-size:14px}.studio2 canvas{aspect-ratio:1100/700}.table-scroll th{white-space:nowrap}@media(max-width:950px){.studio2{grid-template-columns:170px minmax(300px,1fr)}.inspector{grid-column:1/-1}}@media(max-width:700px){.studio2{grid-template-columns:1fr}.syncstate{display:block;margin:5px 0 0}.hero{padding:24px}.hero h1{font-size:30px}main{padding:16px}.project{flex-wrap:wrap}}
+
+.auth-notice, .teacher-status:not(:empty) {
+  padding: 10px 12px;
+  border: 1px solid #b2ded7;
+  border-radius: 10px;
+  background: #eaf7f4;
+  color: #185a52;
+}
+.teacher-panel { display: grid; gap: 16px; }
+.teacher-panel .panel { min-width: 0; }
+.teacher-panel h2, .teacher-progress h2 { margin-bottom: 0; }
+.teacher-panel .table-scroll { margin-top: 12px; }
+.teacher-panel .pending-table table { min-width: 480px; }
+.teacher-filter { max-width: 280px; margin: 0; }
+.teacher-status { margin: 0; }
+.teacher-status:empty { display: none; }
+.teacher-actions { flex-wrap: nowrap; }
+.teacher-actions button { white-space: nowrap; }
+.teacher-progress {
+  width: min(940px, calc(100% - 24px));
+  max-height: calc(100% - 32px);
+  color: #17233f;
+  overflow: auto;
+}
+.teacher-progress::backdrop { background: #142041a0; }
+.teacher-progress > p { margin: 10px 0 16px; }
+.teacher-progress details { border: 1px solid #dfe6f6; border-radius: 10px; margin-top: 8px; }
+.teacher-progress summary { padding: 12px; cursor: pointer; line-height: 1.6; }
+.teacher-progress summary span { margin-left: 8px; color: #526382; font-size: .875rem; }
+.teacher-progress details .table-scroll { padding: 0 12px 10px; }
+.teacher-progress table { min-width: 610px; }
+.teacher-progress tbody th { white-space: normal; }
+.teacher-progress .progress-state { white-space: nowrap; }
+.teacher-progress .completed { color: #137461; font-weight: 700; }
