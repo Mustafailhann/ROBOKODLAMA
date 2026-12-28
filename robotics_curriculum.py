@@ -272,8 +272,8 @@ WORKSHOP_FAULTS = {
     ),
     'fan-hiz': dict(
         missing=(), wrong={'w1': 'D4'},
-        brief='Hız düğmesi çevrildiğinde masa fanı dönmüyor. Yanlış pine takılı fan sürücü kablosunu çıkarıp doğru PWM pinine bağla.',
-        hint='MOSFET sürücü girişi D4 pinine yanlış bağlanmış. Kabloyu çıkarıp PWM destekli D5 pinine bağla.',
+        brief='Hız düğmesi çevrildiğinde masa fanı dönmüyor. PWM desteklemeyen pine takılı fan sürücü kablosunu çıkarıp herhangi bir PWM (~) pinine bağla.',
+        hint='MOSFET sürücü girişi PWM desteklemeyen D4 pinine takılı. Kabloyu çıkarıp PWM (~) destekli bir pine (D3, D5, D6, D9, D10 veya D11 — ör. D5) bağla.',
     ),
     'park-yardimcisi': dict(
         missing=('D10', 'D3'), wrong={},
@@ -281,9 +281,9 @@ WORKSHOP_FAULTS = {
         hint='HC-SR04 Echo ucunu D10 pinine, Piezo sinyal ucunu D3 pinine bağla.',
     ),
     'sergi-isigi': dict(
-        missing=('A0',), wrong={'w0': 'D4'},
-        brief='Ziyaretçi karanlıkta geldiğinde sergi ışığı açılmıyor. Yanlış takılı PIR kablosunu düzelt ve eksik LDR bağlantısını tamamla.',
-        hint='PIR OUT kablosunu D4’ten çıkarıp D2 pinine tak; LDR S ucunu A0 pinine bağla.',
+        missing=('A0',), wrong={'w0': 'A2'},
+        brief='Ziyaretçi karanlıkta geldiğinde sergi ışığı açılmıyor. Analog pine yanlış takılı PIR kablosunu dijital bir pine taşı ve eksik LDR bağlantısını analog pine bağla.',
+        hint='PIR OUT kablosunu A2’den çıkarıp boş bir dijital pine (ör. D2) tak; LDR S ucunu boş bir analog pine (A0–A3, ör. A0) bağla.',
     ),
     'temassiz-kapak': dict(
         missing=('D6',), wrong={},
@@ -297,13 +297,13 @@ WORKSHOP_FAULTS = {
     ),
     'paket-ayirici': dict(
         missing=('A0',), wrong={'w2': 'D7'},
-        brief='Paket ayırıcı kol hareket etmiyor ve renk ayrımı yapmıyor. Eksik yansıma sensörünü bağla, yanlış takılı servo kablosunu düzelt.',
-        hint='Yansıma ölçümü OUT ucunu A0 pinine bağla; ayırıcı servo kablosunu D7’den çıkarıp D6 pinine tak.',
+        brief='Paket ayırıcı kol hareket etmiyor ve renk ayrımı yapmıyor. Eksik yansıma sensörünü analog pine bağla, PWM desteklemeyen pindeki servo kablosunu düzelt.',
+        hint='Yansıma ölçümü OUT ucunu boş bir analog pine (A0–A3, ör. A0) bağla; ayırıcı servo kablosunu D7’den çıkarıp PWM (~) destekli bir pine (D3, D5, D6, D9, D10, D11 — ör. D6) tak.',
     ),
     'cizgi-araci': dict(
-        missing=(), wrong={'w2': 'D6', 'w3': 'D5'},
-        brief='Teslimat aracı çizgide ters yöne sapıyor. Sol ve sağ motor sürücü kabloları ters bağlanmış; 3B sahnede yerlerini düzelt.',
-        hint='Sol motor sürücüsü ENA ucunu D5 pinine, sağ motor sürücüsü ENB ucunu D6 pinine bağla.',
+        missing=(), wrong={'w2': 'D4', 'w3': 'D7'},
+        brief='Teslimat aracının motorları hız kontrolü yapamıyor. Sol ve sağ motor sürücü kabloları PWM desteklemeyen D4 ve D7 pinlerine takılmış; bunları iki ayrı PWM (~) pinine taşı.',
+        hint='Sol (ENA) ve sağ (ENB) motor sürücü uçlarını D4 ve D7’den çıkarıp iki ayrı PWM (~) pinine (D3, D5, D6, D9, D10 veya D11 — ör. D5 ve D6) bağla.',
     ),
     'guvenli-teslimat': dict(
         missing=('D9', 'D10', 'D11'), wrong={},

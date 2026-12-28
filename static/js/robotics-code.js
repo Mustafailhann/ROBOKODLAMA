@@ -369,7 +369,8 @@ function rbRenderCodeStudio(bench) {
 
   const pinBadges = mission.wiring.map(w => {
     const p = draft.pins?.[w.id];
-    return `<span class="rb-pin-chip${p === w.pin ? ' ok' : ' warn'}" style="--wire:${w.color}"><b>${esc(p || '—')}</b> ${esc(w.terminal)}</span>`;
+    const ok = typeof rbPinValid === 'function' ? rbPinValid(w, p) : p === w.pin;
+    return `<span class="rb-pin-chip${ok ? ' ok' : ' warn'}" style="--wire:${w.color}"><b>${esc(p || '—')}</b> ${esc(w.terminal)}</span>`;
   }).join('');
 
   const ruleBlocksHtml = rules.map((rule, rIdx) => {

@@ -79,14 +79,24 @@ async function resolveRobotConflict(useLocal){
 
 const RB_PWM_PINS=new Set(['D3','D5','D6','D9','D10','D11']);
 const RB_ANALOG_PINS=new Set(['A0','A1','A2','A3']);
-const RB_PWM_DEVICES=new Set(['fan','motorL','motorR']);
+const RB_DIGITAL_PINS=new Set(['D2','D3','D4','D5','D6','D7','D8','D9','D10','D11','D12','D13']);
+const RB_PWM_DEVICES=new Set(['fan','motorL','motorR','lid','sort']);
 const RB_PLOT_COLORS=['#64efce','#66cfff','#ffcf64','#ff7b93','#c7a4ff','#9ef08c'];
+
+function rbAllowedPins(wire){
+ if(RB_ANALOG_PINS.has(wire.pin))return RB_ANALOG_PINS;
+ if(RB_PWM_DEVICES.has(wire.device))return RB_PWM_PINS;
+ return RB_DIGITAL_PINS;
+}
+function rbPinValid(wire,pin){
+ return Boolean(pin)&&rbAllowedPins(wire).has(pin);
+}
 
 function rbLocalSafety(mission,draft){
  const notes=[];
  for(const wire of mission.wiring){
   const actual=draft.pins[wire.id];
-  if(!actual||actual===wire.pin)continue;
+  if(!actual||rbPinValid(wire,actual))continue;
   const expectAnalog=RB_ANALOG_PINS.has(wire.pin);
   const actualAnalog=RB_ANALOG_PINS.has(actual);
   if(expectAnalog&&!actualAnalog){
@@ -94,21 +104,21 @@ function rbLocalSafety(mission,draft){
     code:'analog_on_digital',severity:'warning',
     title:`Analog Sensör Dijital Pinde (${actual})`,
     physics:`${wire.terminal} analog gerilim (0–5 V / 0–1023 ADC) üretir. analogRead() yalnızca A0–A3 pinlerinde çalışır.`,
-    fix:`Kabloyu ${wire.pin} analog giriş pinine bağla.`
+    fix:`Kabloyu boş bir analog giriş pinine (A0–A3, ör. ${wire.pin}) bağla.`
    });
   }else if(RB_PWM_DEVICES.has(wire.device)&&!RB_PWM_PINS.has(actual)){
    notes.push({
     code:'pwm_missing',severity:'warning',
     title:`PWM Desteği Olmayan Pin (${actual})`,
-    physics:`${wire.terminal} hız kontrolü için PWM (~) sinyali gerektirir. ${actual} pini analogWrite() desteklemez.`,
-    fix:`Kabloyu PWM (~) destekli ${wire.pin} pinine taşı (D3, D5, D6, D9, D10, D11).`
+    physics:`${wire.terminal} hız/açı kontrolü için PWM (~) sinyali gerektirir. ${actual} pini donanımsal PWM desteklemez.`,
+    fix:`Kabloyu boş bir PWM (~) pinine taşı: D3, D5, D6, D9, D10 veya D11 (ör. ${wire.pin}).`
    });
   }else if(!expectAnalog&&actualAnalog){
    notes.push({
     code:'digital_on_analog',severity:'warning',
     title:`Dijital Sinyal Analog Pinde (${actual})`,
-    physics:`${wire.terminal} dijital sinyal hattıdır; analog pin yerine dijital pin grubuna bağlanmalıdır.`,
-    fix:`${wire.terminal} ucunu ${wire.pin} pinine taşı.`
+    physics:`${wire.terminal} dijital sinyal hattıdır; analog giriş yerine dijital pin grubunda (D2–D13) kullanılmalıdır.`,
+    fix:`${wire.terminal} ucunu boş bir dijital pine (D2–D13, ör. ${wire.pin}) taşı.`
    });
   }
  }
@@ -697,7 +707,7 @@ function rbAskCoach(){
  const robot=cityData?.robot??{nickname:'Piko',paint:'#64efce',part:0};
  const {mission,draft}=bench;
  const missing=mission.wiring.filter(w=>!draft.pins[w.id]);
- const wrong=mission.wiring.filter(w=>draft.pins[w.id]&&draft.pins[w.id]!==w.pin);
+ const wrong=mission.wiring.filter(w=>draft.pins[w.id]&&!rbPinValid(w,draft.pins[w.id]));
  const summary=!missing.length&&!wrong.length
   ?'Bütün kablolar yerli yerinde görünüyor! Üstteki Devreyi test et düğmesine basıp düzeneği çalıştırabilirsin.'
   :[

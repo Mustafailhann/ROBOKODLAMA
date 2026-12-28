@@ -30,7 +30,25 @@ SAMPLE_MS = 500
 COMPARE = {'=': operator.eq, '<': operator.lt, '<=': operator.le, '>': operator.gt, '>=': operator.ge}
 PWM_PINS = {'D3', 'D5', 'D6', 'D9', 'D10', 'D11'}
 ANALOG_PINS = {'A0', 'A1', 'A2', 'A3'}
-PWM_DEVICES = {'fan', 'motorL', 'motorR'}
+DIGITAL_PINS = {'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13'}
+PWM_DEVICES = {'fan', 'motorL', 'motorR', 'lid', 'sort'}
+
+
+def allowed_pins(wire):
+    """Return the set of electrically valid Arduino Uno R3 pins for a signal wire."""
+    if wire['pin'] in ANALOG_PINS:
+        return ANALOG_PINS
+    if wire['device'] in PWM_DEVICES:
+        return PWM_PINS
+    return DIGITAL_PINS
+
+
+def pin_kind_label(wire):
+    if wire['pin'] in ANALOG_PINS:
+        return 'analog giriş pinine (A0–A3)'
+    if wire['device'] in PWM_DEVICES:
+        return 'PWM (~) pinine (D3, D5, D6, D9, D10, D11)'
+    return 'dijital pine (D2–D13)'
 
 
 class DraftConflict(Exception):
@@ -250,14 +268,21 @@ def checked_wiring(mission, draft):
         if actual:
             seen.setdefault(actual, []).append(wire)
     duplicates = {pin for pin, wires in seen.items() if len(wires) > 1}
+    used = set(seen.keys())
     for wire in mission['wiring']:
         actual = draft['pins'].get(wire['id'])
-        if actual != wire['pin'] or actual in duplicates:
+        valid_set = allowed_pins(wire)
+        if actual is None or actual not in valid_set or actual in duplicates:
+            suggested = wire['pin'] if wire['pin'] not in used else next(
+                (p for p in BOARD_PINS if p in valid_set and p not in used),
+                wire['pin'],
+            )
             issues.append(
                 dict(
                     id=wire['id'],
                     terminal=wire['terminal'],
-                    expected=wire['pin'],
+                    expected=suggested,
+                    kindLabel=pin_kind_label(wire),
                     actual=actual,
                     missing=actual is None,
                     duplicate=actual in duplicates,
@@ -274,14 +299,16 @@ def wiring_feedback(issues):
     missing = [item for item in issues if item['missing']]
     if wrong and missing:
         return (
-            f"Bağlantıları kontrol et: {wrong[0]['terminal']} yanlış pinde ({wrong[0]['actual']}) "
-            f"ve {missing[0]['terminal']} henüz bağlı değil."
+            f"Bağlantıları kontrol et: {wrong[0]['terminal']} uygun olmayan pinde ({wrong[0]['actual']}); "
+            f"uygun bir {wrong[0]['kindLabel']} bağla. Ayrıca {missing[0]['terminal']} henüz bağlı değil."
         )
     if wrong:
+        first = wrong[0]
         names = ', '.join(f"{item['terminal']} ({item['actual']})" for item in wrong)
-        return f"Yanlış pin bağlantısı var: {names}. Kabloyu çıkarıp doğru pine bağla."
+        return f"Uyumsuz pin bağlantısı var: {names}. Kabloyu çıkarıp uygun bir {first['kindLabel']} bağla."
+    first = missing[0]
     names = ', '.join(item['terminal'] for item in missing)
-    return f"Eksik bağlantı var: {names} ucunu 3B sahnede uygun Arduino pinine bağla."
+    return f"Eksik bağlantı var: {names} ucunu 3B sahnede uygun bir {first['kindLabel']} bağla."
 
 
 def wiring_safety(mission, draft):
@@ -300,11 +327,11 @@ def wiring_safety(mission, draft):
                 severity='danger',
                 title=f'Pin Çakışması ({pin})',
                 physics=f'{names} aynı pine bağlanmış. Gerçek Arduino’da iki sinyalin aynı pine bağlanması kısa devreye veya pin hasarına yol açabilir.',
-                fix=f'Kablolardan birini {pin} pininden çıkarıp kendi pinine taşı.',
+                fix=f'Kablolardan birini {pin} pininden çıkarıp boş bir pine taşı.',
             ))
     for wire in mission['wiring']:
         actual = draft['pins'].get(wire['id'])
-        if not actual or actual == wire['pin']:
+        if not actual or actual in allowed_pins(wire):
             continue
         expected_analog = wire['pin'] in ANALOG_PINS
         actual_analog = actual in ANALOG_PINS
@@ -314,23 +341,23 @@ def wiring_safety(mission, draft):
                 severity='warning',
                 title=f'Analog Sensör Dijital Pinde ({actual})',
                 physics=f'{wire["terminal"]} analog gerilim (0–5 V / 0–1023 ADC) üretir. Dijital pinler yalnızca HIGH/LOW okur; analogRead() için A0–A3 gerekir.',
-                fix=f'{wire["terminal"]} kablosunu analog giriş pinine ({wire["pin"]}) bağla.',
+                fix=f'{wire["terminal"]} kablosunu boş bir analog giriş pinine (A0–A3, ör. {wire["pin"]}) bağla.',
             ))
         elif wire['device'] in PWM_DEVICES and actual not in PWM_PINS:
             notes.append(dict(
                 code='pwm_missing',
                 severity='warning',
                 title=f'PWM Desteği Olmayan Pin ({actual})',
-                physics=f'{wire["terminal"]} hız ayarı için analogWrite() (PWM ~) sinyali gerektirir. {actual} pini donanımsal PWM desteklemez.',
-                fix=f'Kabloyu PWM (~) destekli {wire["pin"]} pinine bağla (UNO PWM pinleri: D3, D5, D6, D9, D10, D11).',
+                physics=f'{wire["terminal"]} hız/açı kontrolü için PWM (~) sinyali gerektirir. {actual} pini donanımsal PWM desteklemez.',
+                fix=f'Kabloyu boş bir PWM (~) pinine taşı: D3, D5, D6, D9, D10 veya D11 (ör. {wire["pin"]}).',
             ))
         elif not expected_analog and actual_analog:
             notes.append(dict(
                 code='digital_on_analog',
                 severity='warning',
                 title=f'Dijital Sinyal Analog Pinde ({actual})',
-                physics=f'{wire["terminal"]} dijital kontrol veya zamanlama sinyali taşır; bu görevde dijital pin grubunda ({wire["pin"]}) çalışacak şekilde ayarlıdır.',
-                fix=f'{wire["terminal"]} ucunu {wire["pin"]} dijital pinine taşı.',
+                physics=f'{wire["terminal"]} dijital sinyal hattıdır; analog giriş yerine dijital pin grubunda (D2–D13) kullanılmalıdır.',
+                fix=f'{wire["terminal"]} ucunu boş bir dijital pine (D2–D13, ör. {wire["pin"]}) taşı.',
             ))
     return notes
 
