@@ -420,7 +420,14 @@ rtest=async function(action){
     else rr.status=practice?result.msg:'🔧 '+result.msg;
     if(rconf.automation)await rplayMachine(previousExperiment,rr.experiment);
     rrefresh(); rdraw();
-    if(result.ok)celebrateCity(!previousStars);
+    if(result.ok){
+      window.Robo3D?.triggerRepairFx('celebrate','center');
+      celebrateCity(!previousStars);
+    }else if(result.fault){
+      const fxKind=['short_circuit','crossed_power'].includes(result.fault.code)?'explosion':result.fault.code==='no_resistor'?'burn':'spark';
+      window.Robo3D?.triggerRepairFx(fxKind,result.fault.target);
+      if(typeof playFaultSound==='function')playFaultSound(fxKind);
+    }
   } catch(error){toast(error.message);}
   finally {
     repairBusy=false;

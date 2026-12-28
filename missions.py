@@ -52,6 +52,13 @@ FAULT_GUIDES = {
         physics='Paralel kollardaki LED’ler ortak bir direnç düğümünde birleşirse akım dengesiz paylaşılır ve kollar birbirini etkiler.',
         fix='Her LED için kendi direncinden geçen bağımsız bir bağlantı kolu kur.',
     ),
+    'crossed_power': dict(
+        code='crossed_power',
+        severity='danger',
+        title='Güç / Sinyal Hatları Ters veya Çakışmış',
+        physics='Bir modülün + ve − güç uçları ters bağlandığında ya da sinyal hattı güç hattıyla birleştiğinde modül aşırı akımdan zarar görebilir.',
+        fix='Pil + yalnız modüllerin + uçlarına, Pil − yalnız modüllerin − uçlarına, sinyal hatları yalnız ilgili giriş/çıkış uçlarına bağlanmalı.',
+    ),
 }
 ALGORITHMS = [
     dict(name='Ay üssüne ulaş', start=[0, 4, 0], goal=[2, 1], walls=[[1, 3], [3, 2]]),
@@ -162,7 +169,7 @@ def evaluate_circuit(wires, branches, switch=False, has_switch=False, positive='
     def inspect(closed):
         root = wire_nodes(wires, closed and has_switch)
         if root(positive) == root(negative):
-            return [], 'Kısa devre! Pilin + ve − uçları arasında bileşensiz bir bağlantı var.', False, FAULT_GUIDES['short_circuit']
+            return [], 'Kısa devre! Pilin + ve − uçları arasında bileşensiz bir bağlantı var.', False, dict(FAULT_GUIDES['short_circuit'], target='battery')
         lit = []
         reversed_leds = []
         signatures = []
@@ -170,11 +177,11 @@ def evaluate_circuit(wires, branches, switch=False, has_switch=False, positive='
             ra, rb, anode, cathode = map(root, [r+'a', r+'b', led+'+', led+'-'])
             pp, pn = root(positive), root(negative)
             if ra == rb:
-                return [], 'Direnç köprülenmiş. Direncin iki ucunu birleştiren kabloyu çıkar.', False, FAULT_GUIDES['bypassed_resistor']
+                return [], 'Direnç köprülenmiş. Direncin iki ucunu birleştiren kabloyu çıkar.', False, dict(FAULT_GUIDES['bypassed_resistor'], target=r)
             if anode == cathode:
-                return [], 'LED uçları köprülenmiş. LED üzerindeki kısa devreyi kaldır.', False, FAULT_GUIDES['bypassed_led']
+                return [], 'LED uçları köprülenmiş. LED üzerindeki kısa devreyi kaldır.', False, dict(FAULT_GUIDES['bypassed_led'], target=led)
             if {anode, cathode} == {pp, pn}:
-                return [], 'LED dirençsiz bağlı. Her LED kendi direnciyle korunmalı.', False, FAULT_GUIDES['no_resistor']
+                return [], 'LED dirençsiz bağlı. Her LED kendi direnciyle korunmalı.', False, dict(FAULT_GUIDES['no_resistor'], target=led)
             forward = any(pp == a and b == anode and cathode == pn for a, b in [(ra, rb), (rb, ra)])
             backward = any(pp == anode and cathode == a and b == pn for a, b in [(ra, rb), (rb, ra)])
             if forward or backward:
@@ -187,8 +194,8 @@ def evaluate_circuit(wires, branches, switch=False, has_switch=False, positive='
                     reversed_leds.append(led)
         # Separate private resistor/LED junction per traffic-light branch.
         if len({junction for junction, _ in signatures}) != len(signatures):
-            return [], 'Devre kolları karışmış. Her LED için bağımsız direnç bağlantısı kur.', False, FAULT_GUIDES['mixed_branches']
-        fault = FAULT_GUIDES['reverse_led'] if reversed_leds and not lit else None
+            return [], 'Devre kolları karışmış. Her LED için bağımsız direnç bağlantısı kur.', False, dict(FAULT_GUIDES['mixed_branches'], target='l1')
+        fault = dict(FAULT_GUIDES['reverse_led'], target=reversed_leds[0]) if reversed_leds else None
         return lit, '', all(backward for _, backward in signatures), fault
 
     lit, error, return_side, fault = inspect(switch)
@@ -229,8 +236,15 @@ def evaluate_repair(level, state):
     if type(state.get('sw', False)) is not bool or type(state.get('visited', False)) is not bool:
         raise ValueError('Geçersiz anahtar veya kamera bilgisi.')
     if 'automation' in lesson:
-        error = check_automation(wire_nodes(state['w']))
-        return dict(ok=error is None, lit=[], msg=error or 'Güç ve sinyal bağlantıları doğru.')
+        root = wire_nodes(state['w'])
+        error = check_automation(root)
+        res = dict(ok=error is None, lit=[], msg=error or 'Güç ve sinyal bağlantıları doğru.')
+        if error:
+            if root('p+') == root('p-'):
+                res['fault'] = dict(FAULT_GUIDES['short_circuit'], target='battery')
+            elif 'yanlış birleşmiş' in error:
+                res['fault'] = dict(FAULT_GUIDES['crossed_power'], target='sensor')
+        return res
     if config['series']:
         return evaluate_series(state['w'], config['branches'], state.get('sw', False), config['has_switch'])
     result = evaluate_circuit(state['w'], config['branches'], state.get('sw', False), config['has_switch'],
@@ -335,7 +349,7 @@ def evaluate_series(wires, branches, switch=False, has_switch=False):
     positive, negative = root('p+'), root('p-')
     if positive == negative:
         return dict(ok=False, lit=[], msg='Kısa devre! Pilin + ve − uçları arasında bileşensiz bir bağlantı var.',
-                    fault=FAULT_GUIDES['short_circuit'])
+                    fault=dict(FAULT_GUIDES['short_circuit'], target='battery'))
     resistors = sorted({r for r, _ in branches})
     leds = [led for _, led in branches]
     def components(net, ignore_polarity=False):
@@ -346,11 +360,11 @@ def evaluate_series(wires, branches, switch=False, has_switch=False):
     for r in resistors:
         if root(r+'a') == root(r+'b'):
             return dict(ok=False, lit=[], msg='Direnç köprülenmiş. Direncin iki ucunu birleştiren kabloyu çıkar.',
-                        fault=FAULT_GUIDES['bypassed_resistor'])
+                        fault=dict(FAULT_GUIDES['bypassed_resistor'], target=r))
     for led in leds:
         if root(led+'+') == root(led+'-'):
             return dict(ok=False, lit=[], msg='LED uçları köprülenmiş. LED üzerindeki kısa devreyi kaldır.',
-                        fault=FAULT_GUIDES['bypassed_led'])
+                        fault=dict(FAULT_GUIDES['bypassed_led'], target=led))
     if any(a == b for a, b, _ in parts):
         return dict(ok=False, lit=[], msg='Bir bileşenin iki ucu köprülenmiş. Her bileşenden akım geçmeli.')
 
@@ -381,7 +395,7 @@ def evaluate_series(wires, branches, switch=False, has_switch=False):
         return dict(ok=True, lit=leds, msg='İki LED aynı seri yolda çalışıyor!')
     if path_exists(root, components(root, ignore_polarity=True)):
         return dict(ok=False, lit=[], msg='Seri yoldaki LED’lerden en az biri ters bağlı! Her LED’in + ucunu Pil + tarafına bağla.',
-                    fault=FAULT_GUIDES['reverse_led'])
+                    fault=dict(FAULT_GUIDES['reverse_led'], target=leds[0]))
     return dict(ok=False, lit=[], msg='Pil + ucundan başlayıp dirençten ve iki LED’den geçen tek bir yol kur. LED kutuplarını kontrol et.')
 
 

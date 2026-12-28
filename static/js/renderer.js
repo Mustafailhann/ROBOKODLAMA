@@ -4,6 +4,16 @@ import {MeshBVH, acceleratedRaycast} from '/vendor/three-mesh-bvh.js';
 import {buildRepairBench, buildRepairParts, repairWireCurve} from './repair-models.js';
 import {buildPreviewRobot} from './robot-model.js';
 import {buildAutomationScene, buildWorkshopModule} from './automation-models.js';
+import {createFxSystem} from './fx-3d.js';
+
+function makeStudioBackdrop(){
+  const c=document.createElement('canvas');c.width=1024;c.height=512;
+  const ctx=c.getContext('2d');
+  const g=ctx.createRadialGradient(512,210,30,512,265,640);
+  g.addColorStop(0,'#1c3854');g.addColorStop(.55,'#112438');g.addColorStop(1,'#091423');
+  ctx.fillStyle=g;ctx.fillRect(0,0,1024,512);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
 
 /* Offline WebGL renderer. Z is up, matching the original project coordinates. */
 const palette=['#ff657c','#63cfff','#ffcf64','#a68aff','#4ce0ad','#ff9d65','#c7d7ff'];
@@ -45,29 +55,43 @@ class LabScene {
   constructor(canvas,dark,{preview=false}={}){
     this.canvas=canvas;this.dark=dark;this.preview=preview;this.signature='';this.labels=[];this.terminals=[];this.bodyMeshes=[];
     this.repairMode=dark&&!preview;
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,preview?1.25:1.5));
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,preview?1.5:2));
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     if(dark){this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;}
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
-    this.renderer.toneMapping=this.repairMode?THREE.NeutralToneMapping:THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure=this.repairMode?1.02:dark?1.18:1.35;
-    this.scene=new THREE.Scene();this.scene.background=new THREE.Color(this.repairMode?'#14273a':dark?'#101e35':'#edf3fc');
+    this.renderer.toneMapping=this.repairMode?THREE.ACESFilmicToneMapping:THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure=this.repairMode?1.12:dark?1.18:1.35;
+    this.scene=new THREE.Scene();
+    if(this.repairMode){
+      this.backdropTex=makeStudioBackdrop();
+      this.scene.background=this.backdropTex;
+    }else{
+      this.scene.background=new THREE.Color(dark?'#101e35':'#edf3fc');
+    }
     this.camera=new THREE.PerspectiveCamera(38,1,.1,150);this.camera.up.set(0,0,1);
-    this.scene.add(new THREE.HemisphereLight(dark?'#e4eeff':'#d7edff',dark?'#788290':'#8796ac',this.repairMode ? .85 : dark ? 1.65 : 2.1));
-    const key=new THREE.DirectionalLight(dark?'#fff2e3':'#fff0d2',this.repairMode?2.45:dark?2.65:3.5);key.position.set(-5,4,13);key.castShadow=true;
-    key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:40});key.shadow.bias=-.001;
+    this.scene.add(new THREE.HemisphereLight(dark?'#edf6ff':'#d7edff',dark?'#354b66':'#8796ac',this.repairMode ? 1.25 : dark ? 1.65 : 2.1));
+    const key=new THREE.DirectionalLight(dark?'#fff3e4':'#fff0d2',this.repairMode?2.65:dark?2.65:3.5);key.position.set(-5,4,13);key.castShadow=true;
+    key.shadow.mapSize.set(this.repairMode?2048:1024,this.repairMode?2048:1024);Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:40});key.shadow.bias=-.001;
     this.keyShadow=key.shadow;
-    if(this.repairMode){key.shadow.normalBias=.012;key.shadow.bias=-.00025;}
-    this.scene.add(key);const fill=new THREE.DirectionalLight(dark?'#bfd8f2':'#80dfff',this.repairMode ? .7 : dark ? .85 : 1.8);fill.position.set(6,-7,6);this.scene.add(fill);
+    if(this.repairMode){key.shadow.normalBias=.018;key.shadow.bias=-.00035;}
+    this.scene.add(key);
+    const fill=new THREE.DirectionalLight(dark?'#8cd6ff':'#80dfff',this.repairMode ? 1.15 : dark ? .85 : 1.8);fill.position.set(6,-7,6);this.scene.add(fill);
+    if(this.repairMode){
+      const rim=new THREE.DirectionalLight('#62ebd2',.52);rim.position.set(-7,-5,4);this.scene.add(rim);
+    }
     this.content=new THREE.Group();this.content.scale.y=-1;this.scene.add(this.content);
+    this.fxRoot=new THREE.Group();this.fxRoot.scale.y=-1;this.scene.add(this.fxRoot);
+    this.fx=this.repairMode?createFxSystem(this.fxRoot):null;
+    this.flowGroup=new THREE.Group();this.flowGroup.scale.y=-1;this.scene.add(this.flowGroup);
+    this.flowBeads=[];this.fxRaf=0;this.fxLast=0;
     if(this.repairMode){
       const warehouse=new RoomEnvironment(), pmrem=new THREE.PMREMGenerator(this.renderer);
       try {
         this.environment=pmrem.fromScene(warehouse,.035);
         this.scene.environment=this.environment.texture;
         this.scene.environmentRotation.x=Math.PI/2;
-        this.scene.environmentIntensity=.53;
+        this.scene.environmentIntensity=.72;
       } catch (error) {
         console.warn('Ortam yansımaları yüklenemedi.',error.message);
       } finally {
@@ -99,7 +123,11 @@ class LabScene {
       }
     });
   }
-  clear(){this.disposeTree(this.content);this.content.clear();this.labels=[];this.terminals=[];this.bodyMeshes=[];}
+  clear(){
+    this.disposeTree(this.content);this.content.clear();
+    this.disposeTree(this.flowGroup);this.flowGroup.clear();this.flowBeads=[];
+    this.labels=[];this.terminals=[];this.bodyMeshes=[];
+  }
   material(color,metalness=.05,emissive=false,roughness=.48,emissiveIntensity=1.8){
     return new THREE.MeshStandardMaterial({color,roughness,metalness,emissive:emissive?color:'#000000',emissiveIntensity:emissive?emissiveIntensity:0});
   }
@@ -233,9 +261,10 @@ class LabScene {
         cable.a=start.p;cable.b=end.p;
         const path=repairWireCurve(start,end,index,config.parts);
         cable.path=path;
+        cable.flowCurve=path;
         this.repairCablePaths[index]=path.getPoints(20).map(point=>point.toArray());
         tube.geometry.dispose();
-        tube.geometry=new THREE.TubeGeometry(path,44,.061,10,false);
+        tube.geometry=new THREE.TubeGeometry(path,48,.063,12,false);
       }
       // Hit volumes are only needed for paint/erase. Skip BVH builds during drags.
       if(cable.path&&state.mode!=='move'){
@@ -298,6 +327,10 @@ class LabScene {
     if(this.dark)this.camera.up.set(-Math.sin(theta)*Math.sin(elev),Math.cos(theta)*Math.sin(elev),Math.cos(elev));
     const distance=(options.focus?10:this.repairMode?framedDistance(this.camera,target,direction,this.camera.up,this.repairBounds):this.dark?17.4:24)/zoom;
     this.camera.position.copy(target).addScaledVector(direction,distance);
+    this.baseCameraPos=this.camera.position.clone();
+    if(this.fx){
+      this.camera.position.add(this.fx.getShakeOffset());
+    }
     this.camera.lookAt(target);this.camera.updateMatrixWorld();
     const labelUp=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion);
     labelUp.y*=-1;
@@ -319,6 +352,86 @@ class LabScene {
     }
     this.renderer.render(this.scene,this.camera);
     if(this.dark&&!this.preview)this.updateRepairTargets();
+    if(this.repairMode)this.syncFlowAndFx();
+  }
+  syncFlowAndFx(){
+    const energized=Boolean((rr.lit&&rr.lit.length)||rr.solved||(rconf.automation&&rr.experiment!==null));
+    if(energized&&this.cables?.length&&this.flowBeads.length!==this.cables.length){
+      this.disposeTree(this.flowGroup);this.flowGroup.clear();this.flowBeads=[];
+      this.glowMap??=makeGlowTexture();
+      const geo=new THREE.SphereGeometry(.075,10,8);
+      for(let i=0;i<this.cables.length;i++){
+        const bead=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.9,toneMapped:false}));
+        const halo=new THREE.Sprite(new THREE.SpriteMaterial({
+          map:this.glowMap,color:'#7ef7d6',transparent:true,opacity:.82,
+          blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false
+        }));
+        halo.scale.set(.38,.38,1);
+        bead.add(halo);
+        this.flowGroup.add(bead);
+        this.flowBeads.push({bead,offset:i*.21});
+      }
+    }
+    for(const item of this.flowBeads)item.bead.visible=energized;
+    if((energized&&this.flowBeads.length)||this.fx?.isActive()){
+      this.wakeFxLoop();
+    }
+  }
+  wakeFxLoop(){
+    if(this.fxRaf)return;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced&&!this.fx?.isActive())return;
+    this.fxLast=0;
+    const loop=now=>{
+      this.fxRaf=0;
+      const dt=this.fxLast?Math.min(.05,(now-this.fxLast)/1000):.016;
+      this.fxLast=now;
+      const fxAlive=this.fx?this.fx.step(dt):false;
+      const energized=Boolean((rr.lit&&rr.lit.length)||rr.solved||(rconf.automation&&rr.experiment!==null));
+      let flowAlive=false;
+      if(energized&&!reduced&&this.cables){
+        for(let i=0;i<this.flowBeads.length;i++){
+          const curve=this.cables[i]?.flowCurve;
+          if(!curve)continue;
+          const t=((now*.00072+this.flowBeads[i].offset)%1);
+          curve.getPointAt(t,this.flowBeads[i].bead.position);
+          this.flowBeads[i].bead.visible=true;
+          flowAlive=true;
+        }
+      }
+      if(this.options){
+        if(this.baseCameraPos&&this.fx){
+          this.camera.position.copy(this.baseCameraPos).add(this.fx.getShakeOffset());
+        }
+        this.renderer.render(this.scene,this.camera);
+      }
+      if(fxAlive||flowAlive)this.fxRaf=requestAnimationFrame(loop);
+    };
+    this.fxRaf=requestAnimationFrame(loop);
+  }
+  triggerFx(kind,targetKey){
+    if(!this.fx)return;
+    let pos=[0,0,1.0];
+    if(targetKey&&rconf){
+      if(targetKey==='battery'){
+        const p=rconf.parts.find(x=>x.type==='battery');
+        if(p)pos=[p.x+.6,p.y,1.05];
+      }else if(targetKey==='sensor'){
+        const p=rconf.parts.find(x=>x.type==='sensor');
+        if(p)pos=[p.x,p.y,1.05];
+      }else if(targetKey==='center'){
+        pos=[0,0,1.6];
+      }else{
+        const p=rconf.parts.find(x=>x.id===targetKey||x.key===targetKey);
+        if(p)pos=[p.x,p.y,1.25];
+        else{
+          const port=rconf.ports[targetKey+'+']||rconf.ports[targetKey+'a'];
+          if(port)pos=[port.p[0],port.p[1],port.p[2]+.35];
+        }
+      }
+    }
+    this.fx.trigger(kind,pos,{scale:1.15});
+    this.wakeFxLoop();
   }
   updateRepairTargets(){
     const visible=this.terminals.filter(t=>t.mesh.visible);
@@ -346,7 +459,7 @@ class LabScene {
   }
   hit(p){return this.rayAt(p).intersectObjects(this.content.children,true).find(h=>h.object.visible&&(h.object.userData.objectId||h.object.userData.terminal||h.object.userData.wire!==undefined));}
   plane(p,z){const target=new THREE.Vector3();return this.rayAt(p).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-z),target)?[target.x,-target.y]:[0,0];}
-  dispose(){this.resizeObserver?.disconnect();this.clear();if(this.bench)this.disposeTree(this.bench);this.glowMap?.dispose();this.environment?.dispose();this.keyShadow.dispose();this.renderer.dispose();this.renderer.forceContextLoss();}
+  dispose(){cancelAnimationFrame(this.fxRaf);this.resizeObserver?.disconnect();this.fx?.dispose();this.clear();if(this.bench)this.disposeTree(this.bench);this.backdropTex?.dispose();this.glowMap?.dispose();this.environment?.dispose();this.keyShadow.dispose();this.renderer.dispose();this.renderer.forceContextLoss();}
 }
 
 function use(canvas,dark){if(active?.canvas!==canvas){active?.dispose();active=new LabScene(canvas,dark);}return active;}
@@ -394,6 +507,7 @@ window.Robo3D={
   },
   pickRepairWire(p){if(active?.repairMode)return active.pickWire(p);},
   pickRepairControl(canvas,p){if(active?.repairMode&&active.canvas===canvas)return active.pickRepairControl(p);},
+  triggerRepairFx(kind,target){if(active?.repairMode)active.triggerFx(kind,target);},
   pickStudio(canvas,p){if(active?.canvas===canvas&&!active.dark)return active.hit(p)?.object.userData;},
   createAuthPreview(canvas,state){
     if(disabled)return null;

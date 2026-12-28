@@ -118,6 +118,41 @@ function playCitySound(notes=[590]){
     oscillator.connect(gain).connect(cityAudio.destination);oscillator.start(time);oscillator.stop(time+.28);
   });
 }
+function playFaultSound(kind='spark'){
+  if(!cityAudio||cityAudio.state!=='running')return;
+  const now=cityAudio.currentTime;
+  try{
+    // Synthesized short-circuit pop / burn sizzle / electric zap (zero audio assets needed)
+    const dur=kind==='explosion'?.48:kind==='burn'?.42:.24;
+    const len=Math.floor(cityAudio.sampleRate*dur);
+    const buf=cityAudio.createBuffer(1,len,cityAudio.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<len;i++){
+      const env=Math.pow(1-i/len,kind==='explosion'?1.6:2.2);
+      data[i]=(Math.random()*2-1)*env;
+    }
+    const noise=cityAudio.createBufferSource();
+    noise.buffer=buf;
+    const filter=cityAudio.createBiquadFilter();
+    filter.type=kind==='explosion'?'lowpass':'bandpass';
+    filter.frequency.setValueAtTime(kind==='explosion'?680:kind==='burn'?1900:2600,now);
+    filter.frequency.exponentialRampToValueAtTime(kind==='explosion'?110:420,now+dur);
+    const ngain=cityAudio.createGain();
+    ngain.gain.setValueAtTime(kind==='explosion'?.16:.09,now);
+    ngain.gain.exponentialRampToValueAtTime(.001,now+dur);
+    noise.connect(filter).connect(ngain).connect(cityAudio.destination);
+    noise.start(now);
+
+    const osc=cityAudio.createOscillator(), ogain=cityAudio.createGain();
+    osc.type=kind==='explosion'?'sawtooth':'square';
+    osc.frequency.setValueAtTime(kind==='explosion'?160:kind==='burn'?480:640,now);
+    osc.frequency.exponentialRampToValueAtTime(kind==='explosion'?38:95,now+dur*.85);
+    ogain.gain.setValueAtTime(kind==='explosion'?.13:.06,now);
+    ogain.gain.exponentialRampToValueAtTime(.001,now+dur*.85);
+    osc.connect(ogain).connect(cityAudio.destination);
+    osc.start(now); osc.stop(now+dur);
+  }catch(_){}
+}
 async function toggleCityAudio(){
   cityAudio??=new AudioContext();
   if($('#soundSwitch').getAttribute('aria-pressed')==='true')await cityAudio.suspend();else await cityAudio.resume();

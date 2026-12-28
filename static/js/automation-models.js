@@ -57,14 +57,25 @@ function vehicle(lab,color){
   return car;
 }
 
-function light(lab,x,y,z,r,color){
-  return lab.sphere(x,y,z,r,r,r,color,{clearcoat:.68,castShadow:false});
+function light(lab,x,y,z,r,color,realLight=false){
+  const m=lab.sphere(x,y,z,r,r,r,color,{clearcoat:.72,castShadow:false});
+  if(realLight){
+    const pl=new THREE.PointLight(color,0,5.2,1.6);
+    pl.position.set(x,y,z);
+    lab.content.add(pl);
+    m.userData.pointLight=pl;
+  }
+  return m;
 }
 
 function illuminate(mesh,on,color){
   mesh.material.color.set(color);
   mesh.material.emissive.set(color);
-  mesh.material.emissiveIntensity=on*2.3;
+  mesh.material.emissiveIntensity=on*2.6;
+  if(mesh.userData.pointLight){
+    mesh.userData.pointLight.color.set(color);
+    mesh.userData.pointLight.intensity=on*4.5;
+  }
 }
 
 function gateScene(lab){
@@ -91,7 +102,7 @@ function lightScene(lab){
   lab.cylinder(.25,lane,.49,.53,.14,steel);
   lab.cylinder(.25,lane,.60,.105,1.60,housing);
   roundedBox(lab,[.06,lane,2.12],[.66,.55,.22],.08,housing);
-  const lamp=light(lab,.05,lane,2.13,.158,'#ffedbb');
+  const lamp=light(lab,.05,lane,2.13,.158,'#ffedbb',true);
   for(const x of [-2.8,2.4])roundedBox(lab,[x,lane,.51],[1.45,.65,.10],.045,'#7892a8');
   const day=new THREE.Color('#536b7a'),night=new THREE.Color('#172b47');
   return (frame,enabled)=>{
@@ -134,7 +145,7 @@ function parkScene(lab){
   roundedBox(lab,[.37,lane,.49],[.42,2.15,.6],.09,steel);
   lab.box(.4,lane,.98,.15,.15,1.19,housing);
   roundedBox(lab,[.4,lane,1.83],[.57,.51,.57],.10,housing);
-  const indicator=light(lab,.4,lane+.255,2.11,.184,'#426c59');
+  const indicator=light(lab,.4,lane+.255,2.11,.184,'#426c59',true);
   const colors=['#50d891','#ffc950','#fc606c'];
   return (frame,enabled)=>{
     car.position.set(frame.car,lane,0);
@@ -183,7 +194,7 @@ function waterScene(lab){
   const threshold=lab.mesh(new THREE.TorusGeometry(1.086,.024,8,48),'#e2b04c',[tankX,lane,2.19]);
   threshold.material.emissive.set('#765010');
   lab.box(1.3,lane,.53,.22,.22,1.48,housing);
-  const alarm=light(lab,1.3,lane,2.2,.235,'#5e353e');
+  const alarm=light(lab,1.3,lane,2.2,.235,'#5e353e',true);
   return (frame,enabled)=>{
     const height=frame.water*2.05;
     fluid.position.z=.57+height/2;

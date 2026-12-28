@@ -262,13 +262,13 @@ VERIFIED_IDLE = {
 WORKSHOP_FAULTS = {
     'servis-butonu': dict(
         missing=('D13',), wrong={},
-        brief='Çağrı butonuna basıldığında LED yanmıyor. 3B sahnede eksik LED kablosunu doğru Arduino pinine bağla ve test et.',
-        hint='LED girişi ucunu seçip Arduino üzerindeki D13 pinine bağla. Buton D2 pininde hazır.',
+        brief='Çağrı butonuna basıldığında LED yanmıyor. 3B sahnede eksik LED kablosunu boş bir dijital Arduino pinine bağla ve test et.',
+        hint='LED girişi ucunu seçip Arduino üzerindeki boş bir dijital pine (D2–D13, ör. D13) bağla. Buton D2 pininde hazır.',
     ),
     'isik-nobetcisi': dict(
         missing=('A0',), wrong={},
-        brief='Hava karardığında sokak lambası yanmıyor. LDR ışık sensörünün eksik kablosunu analog pine bağla ve devreyi test et.',
-        hint='LDR S ucunu Arduino üzerindeki A0 analog girişine bağla.',
+        brief='Hava karardığında sokak lambası yanmıyor. LDR ışık sensörünün eksik kablosunu analog bir pine bağla ve devreyi test et.',
+        hint='LDR S ucunu Arduino üzerindeki boş bir analog giriş pinine (A0–A3, ör. A0) bağla.',
     ),
     'fan-hiz': dict(
         missing=(), wrong={'w1': 'D4'},
@@ -277,8 +277,8 @@ WORKSHOP_FAULTS = {
     ),
     'park-yardimcisi': dict(
         missing=('D10', 'D3'), wrong={},
-        brief='Araç duvara yaklaştığında mesafe ölçümü ve sesli uyarı çalışmıyor. Eksik Echo ve Piezo kablolarını 3B sahnede bağla.',
-        hint='HC-SR04 Echo ucunu D10 pinine, Piezo sinyal ucunu D3 pinine bağla.',
+        brief='Araç duvara yaklaştığında mesafe ölçümü ve sesli uyarı çalışmıyor. Eksik Echo ve Piezo kablolarını boş dijital pinlere bağla.',
+        hint='HC-SR04 Echo ucunu boş bir dijital pine (ör. D10), Piezo sinyal ucunu başka bir dijital pine (ör. D3) bağla.',
     ),
     'sergi-isigi': dict(
         missing=('A0',), wrong={'w0': 'A2'},
@@ -287,13 +287,13 @@ WORKSHOP_FAULTS = {
     ),
     'temassiz-kapak': dict(
         missing=('D6',), wrong={},
-        brief='El sensöre yaklaştığında kapak açılmıyor. Mikro servonun eksik sinyal kablosunu Arduino pinine bağla ve test et.',
-        hint='Servo sinyali ucunu Arduino üzerindeki D6 PWM pinine bağla.',
+        brief='El sensöre yaklaştığında kapak açılmıyor. Mikro servonun eksik sinyal kablosunu bir PWM (~) pinine bağla ve test et.',
+        hint='Servo sinyali ucunu boş bir PWM (~) pinine (D3, D5, D6, D9, D10 veya D11 — ör. D6) bağla.',
     ),
     'sera-havasi': dict(
         missing=('A0', 'D5'), wrong={},
-        brief='Sera ısındığında havalandırma fanı devreye girmiyor. Eksik sıcaklık sensörü ve fan sürücü kablolarını 3B sahnede bağla.',
-        hint='TMP36 Vout ucunu A0 pinine, MOSFET sürücü girişini D5 pinine bağla.',
+        brief='Sera ısındığında havalandırma fanı devreye girmiyor. Eksik sıcaklık sensörünü analog pine, fan sürücüsünü PWM (~) pinine bağla.',
+        hint='TMP36 Vout ucunu boş bir analog pine (A0–A3, ör. A0), MOSFET sürücü girişini boş bir PWM (~) pinine (D3, D5, D6, D9, D10, D11 — ör. D5) bağla.',
     ),
     'paket-ayirici': dict(
         missing=('A0',), wrong={'w2': 'D7'},
@@ -307,8 +307,8 @@ WORKSHOP_FAULTS = {
     ),
     'guvenli-teslimat': dict(
         missing=('D9', 'D10', 'D11'), wrong={},
-        brief='Robot önündeki engeli algılayıp durmuyor ve uyarı ışığı yanmıyor. Mesafe sensörü ile uyarı LED’inin kablolarını tamamla.',
-        hint='Trig ucunu D9, Echo ucunu D10 ve Dur uyarı LED’ini D11 pinine bağla.',
+        brief='Robot önündeki engeli algılayıp durmuyor ve uyarı ışığı yanmıyor. Mesafe sensörü ile uyarı LED’inin kablolarını boş dijital pinlere tamamla.',
+        hint='Trig, Echo ve Dur uyarı LED’i uçlarını boş dijital pinlere (D2–D13, ör. D9, D10 ve D11) bağla.',
     ),
 }
 

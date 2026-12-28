@@ -2,6 +2,7 @@ import * as THREE from '/vendor/three.module.js';
 import {RoomEnvironment} from '/vendor/RoomEnvironment.js';
 import {buildBreadboard, buildRepairParts, roundedBox} from './repair-models.js';
 import {buildUnoR3} from './uno-model.js';
+import {createFxSystem} from './fx-3d.js';
 
 const palette={
  ink:'#142d43',steel:'#a8bccd',white:'#eaf7fc',teal:'#1b938e',
@@ -548,7 +549,12 @@ function circuitLayout(parent,project){
   for(const side of [-1,1]){
    fastener(unit,side*.59,-.42,.17,.053);
    box(unit,side*.62,0,.171,.02,.49,.01,'#9cc7be');
+   // Corner gold solder test pads
+   cylinder(unit,side*.59,.42,.17,.044,.016,'#e2c16b',{metalness:.85,roughness:.22,castShadow:false});
   }
+  // Tiny SMD status LED on each breakout PCB
+  const statusCol=i<project.inputs.length?'#64efce':'#ffcb69';
+  box(unit,-.52,.36,.175,.10,.06,.035,statusCol,{emissive:statusCol,emissiveIntensity:1.15,castShadow:false});
   const specs=project.wiring.filter(wire=>wire.device===part.id);
   specs.forEach((wire,index)=>{
    const px=(index-(specs.length-1)/2)*.42;
@@ -881,15 +887,19 @@ function fanRoom(parent,scene){
  label(input,scene==='greenhouse'?'TMP36 sıcaklık':'Potansiyometre',0,0,1.24,palette.amber,2.15);
  if(scene==='greenhouse'){
   for(const [x,y] of [[-4.4,1.85],[-1.05,1.85],[4.4,1.85]]){
-   cylinder(parent,x,y,.07,.23,.42,'#b88267');
-   for(const delta of [-.15,.16]){
-    globe(parent,x+delta,y,.62,.18,.12,.25,'#57be82',{roughness:.44});
+   cylinder(parent,x,y,.07,.24,.44,'#b87d5e',{roughness:.62});
+   cylinder(parent,x,y,.51,.26,.06,'#c68a68',{roughness:.58});
+   for(const [dx,dy,dz] of [[-.15,0,.64],[.16,0,.66],[0,.14,.74],[0,-.13,.70]]){
+    globe(parent,x+dx,y+dy,dz,.19,.13,.24,'#48be7c',{roughness:.38,clearcoat:.25});
    }
   }
   for(const x of [-4.5,4.5]){
-   box(parent,x,2.25,.07,.09,.1,2.85,'#a4cec5',{metalness:.4,roughness:.35});
+   box(parent,x,2.25,.07,.10,.11,2.85,'#a4cec5',{metalness:.5,roughness:.3});
   }
-  box(parent,0,2.25,2.82,9.0,.11,.10,'#a4cec5',{metalness:.4,roughness:.35});
+  box(parent,0,2.25,2.82,9.0,.12,.11,'#a4cec5',{metalness:.5,roughness:.3});
+  // Translucent greenhouse glass back & roof pane
+  const glassBack=mesh(parent,new THREE.BoxGeometry(8.85,.04,2.70),'#b6f2ff',0,2.28,1.45,{opacity:.18,transparent:true,clearcoat:.9,roughness:.12,castShadow:false});
+  glassBack.material.depthWrite=false;
  }
  let curSpeed=0, curPtr=0;
  return (frame,dt,reset,now=0)=>{
@@ -922,10 +932,14 @@ function carModel(parent,color){
  rounded(car,0,0,.33,2.0,1.26,.36,.12,color,{clearcoat:.65,roughness:.28});
  rounded(car,-.19,0,.68,.92,1.06,.37,.11,'#c6ebf5',{clearcoat:.8,roughness:.18,opacity:.92});
  rounded(car,.15,0,1.02,.64,1.02,.045,.018,color,{clearcoat:.65});
- // Subtle LED headlights
+ // Subtle LED headlights & brake taillights
+ const brakeLights=[];
  for(const y of [-.38,.38]){
   box(car,.99,y,.46,.04,.16,.11,'#fff4c2',{emissive:'#ffe699',emissiveIntensity:1.2});
+  const tail=box(car,-.99,y,.46,.04,.18,.10,'#7a222e',{emissive:'#ff2e48',emissiveIntensity:.15});
+  brakeLights.push(tail);
  }
+ car.userData.brakeLights=brakeLights;
  const wheels=[];
  for(const x of [-.63,.65])for(const y of [-.63,.63]){
   const wGroup=group(car,x,y,.35);
@@ -971,6 +985,9 @@ function parkBay(parent){
   for(const w of car.userData.wheels||[])w.rotation.y+=delta/.29;
   lightState(red,frame.outputs.red);
   lightState(amber,frame.outputs.amber);
+  for(const tail of car.userData.brakeLights||[]){
+   tail.material.emissiveIntensity=frame.outputs.red?2.2:.18;
+  }
   const gap=Math.max(.35,3.8-carX-1.0);
   sonarWaves(now,(frame.inputs.distance??0)>0,Math.min(2.6,gap));
   if(frame.outputs.buzzer){
@@ -1069,6 +1086,7 @@ function rover(parent,scene){
  electronicPart(robot,'battery',-.62,0,.67,.38);
  const wheelGroups=[];
  const irDots=[];
+ const irBeams=[];
  for(const index of [-1,1]){
   const wg=group(robot,0,index*.65,.40);
   const wheel=mesh(wg,new THREE.CylinderGeometry(.38,.38,.21,26),'#122b3f',0,0,0,{roughness:.76});
@@ -1085,6 +1103,15 @@ function rover(parent,scene){
   box(pickup,0,0,0,.26,.22,.15,'#205a68');
   const dot=globe(pickup,0,0,.16,.040,.046,.034,palette.mint,{emissive:palette.mint,emissiveIntensity:.8});
   irDots.push(dot);
+  // Downward IR scanner beam cone onto track
+  const irBeam=new THREE.Mesh(
+   new THREE.ConeGeometry(.14,.22,16,1,true),
+   new THREE.MeshBasicMaterial({color:'#64efce',transparent:true,opacity:.26,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})
+  );
+  irBeam.rotation.x=-Math.PI/2;
+  irBeam.position.set(0,0,-.09);
+  pickup.add(irBeam);
+  irBeams.push(irBeam);
  }
  const alarm=led(robot,-.48,.28,.8,palette.red,.75,{realLight:true,lightRange:3.8,lightPower:3.4});
  const eyes=sensorEyes(robot,.83,0,.57);eyes.rotation.z=Math.PI/2;
@@ -1108,8 +1135,10 @@ function rover(parent,scene){
   wheelGroups[1].rotation.y+=(right/255)*dt*6.0;
   // Highlight IR line-sensor LEDs when over black line (>=600)
   const leftOn=(frame.inputs.left??0)>=600, rightOn=(frame.inputs.right??0)>=600;
-  irDots[0].material.emissiveIntensity=leftOn?1.8:.15;
-  irDots[1].material.emissiveIntensity=rightOn?1.8:.15;
+  irDots[0].material.emissiveIntensity=leftOn?2.1:.15;
+  irDots[1].material.emissiveIntensity=rightOn?2.1:.15;
+  irBeams[0].material.opacity=leftOn?.48:.12;
+  irBeams[1].material.opacity=rightOn?.48:.12;
   lightState(alarm,frame.outputs.red);
   obstacle.visible=scene==='safe-rover'&&(frame.inputs.distance??250)<=80;
   const clearance=clamp((frame.inputs.distance??80)/25,.85,3.9);
@@ -1167,6 +1196,7 @@ function create(canvas,project,callbacks={}){
  scene.environmentRotation.x=Math.PI/2;
 
  const world=group(scene),circuit=group(scene);
+ const fx=createFxSystem(scene);
  const animate=worldBuilders[project.scene](world,project.scene);
  const layout=circuitLayout(circuit,project);
  const {bench,uno,connect,connections,pins,terminalHits,pinHits,getCableHits,updateStyles,pulse}=layout;
@@ -1227,7 +1257,7 @@ function create(canvas,project,callbacks={}){
     radius=Math.max(radius,offset.dot(direction)+Math.max(height,screenWidth)/(depthScale*.87));
    }
   }
-  camera.position.copy(focus).addScaledVector(direction,radius/zoom);
+  camera.position.copy(focus).addScaledVector(direction,radius/zoom).add(fx.getShakeOffset());
   camera.lookAt(focus);
   camera.updateMatrixWorld();
  }
@@ -1247,6 +1277,7 @@ function create(canvas,project,callbacks={}){
   render();
  }
  function active(){
+  if(fx.isActive())return true;
   if(reduced)return false;
   if(!cameraSettled())return true;
   if(selected==='world'){
@@ -1272,6 +1303,7 @@ function create(canvas,project,callbacks={}){
   const dt=last?Math.min(.05,(now-last)/1000):.016;
   last=now;
   stepCamera(dt);
+  fx.step(dt);
   if(selected==='world'&&frame){
    worldAnimating=Boolean(animate(frame,dt,false,now));
   }else if(selected==='circuit'){
@@ -1474,6 +1506,21 @@ function create(canvas,project,callbacks={}){
    worldAnimating=Boolean(animate(value,0,reset,performance.now()));
    powerIndicator();render();wake();
   },
+  triggerFx(kind,targets=[]){
+   const list=Array.isArray(targets)&&targets.length?targets:[null];
+   for(const target of list.slice(0,3)){
+    let pos=new THREE.Vector3(0,0,1.25);
+    if(target&&pins[target]){
+     pos=pins[target].clone().add(new THREE.Vector3(0,0,.15));
+    }else if(target&&connections[target]){
+     pos=connections[target].clone().add(new THREE.Vector3(0,0,.15));
+    }else if(selected==='world'){
+     pos=new THREE.Vector3(0,0,1.6);
+    }
+    fx.trigger(kind,pos,{scale:1.1});
+   }
+   wake();
+  },
   center(){
    Object.assign(targetOrbits[selected],orbitStart[selected]);
    if(reduced){stepCamera(0);render();}else wake();
@@ -1485,6 +1532,7 @@ function create(canvas,project,callbacks={}){
   dispose(){
    disposed=true;cancelAnimationFrame(loop);observer.disconnect();controls.abort();
    onDragPreview?.(null);
+   fx.dispose();
    backdrop.dispose();
    destroy(world);destroy(circuit);reflections.dispose();renderer.dispose();renderer.forceContextLoss();
   }

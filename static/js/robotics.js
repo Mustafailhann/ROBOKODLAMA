@@ -605,8 +605,16 @@ function rbConnectWire(wireId,pinId){
  bench.draft.pins[wireId]=pinId;
  bench.selectedWire=null;
  bench.selectedPin=null;
- playCitySound();
- rbWireEdited(`${wire.terminal} → ${pinId} pinine bağlandı. Hazırsan Devreyi test et düğmesine bas.`);
+ const pinOk=rbPinValid(wire,pinId);
+ if(pinOk){
+  playCitySound();
+ }else{
+  if(typeof playFaultSound==='function')playFaultSound('burn');
+  bench.view?.triggerFx('burn',[pinId,wireId]);
+ }
+ rbWireEdited(pinOk
+  ?`${wire.terminal} → ${pinId} pinine bağlandı. Hazırsan Devreyi test et düğmesine bas.`
+  :`⚠️ ${wire.terminal}, ${pinId} pinine takıldı ama bu pin tipi uyumsuz! Aşağıdaki güvenlik uyarısına bak.`);
 }
 
 function rbDisconnectWire(wireId){
@@ -1217,6 +1225,12 @@ async function rbRunAction(action){
    bench.status='🔧 '+result.message;
    rbSerialAppend(null,`[UYARI] ${result.message}`);
    if(bench.scene!=='circuit')rbSetScene('circuit');
+   const hasConflict=bench.safetyNotes.some(n=>n.code==='pin_conflict');
+   const hasSafety=bench.safetyNotes.length>0;
+   const fxKind=hasConflict?'explosion':hasSafety?'burn':'spark';
+   const targets=bench.faultyIds.flatMap(wid=>bench.draft.pins[wid]?[bench.draft.pins[wid],wid]:[wid]);
+   bench.view?.triggerFx(fxKind,targets);
+   if(typeof playFaultSound==='function')playFaultSound(fxKind);
    rbRefresh();
    rbSync3D();
    return;
@@ -1233,11 +1247,14 @@ async function rbRunAction(action){
    playCitySound([523,659,784,1046]);
    if(!previousDone)toast(`+50 XP · ${bench.mission.title} tamamlandı!`);
    rbPlayFrames(result.frames);
+   bench.view?.triggerFx('celebrate',[null]);
    rbRefresh();
    rbSync3D();
   }else{
    bench.tone='bad';
    bench.status='🔧 '+result.message;
+   bench.view?.triggerFx('spark',[null]);
+   if(typeof playFaultSound==='function')playFaultSound('spark');
    rbRefresh();
   }
  }catch(error){
